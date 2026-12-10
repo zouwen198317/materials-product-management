@@ -1,0 +1,29 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ customer.name }} · 客户对账单{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ customer.name }} · 客户对账单</h1>
+  <form method="get" class="jbr-toolbar">
+    <label>{{ form.month.label }} {{ form.month }}{{ form.month.errors }}</label>
+    <button class="btn btn-primary">查询</button>
+    {% if month %}
+      <a class="btn btn-ghost" href="?month={{ month_query }}&amp;fmt=xlsx">导出 Excel</a>
+      <a class="btn btn-ghost" href="?month={{ month_query }}&amp;fmt=print" target="_blank" rel="noopener">打印</a>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'customer_delivery_monthly_report' %}{% if month %}?month={{ month_query }}{% endif %}">返回月度对账</a>
+  </form>
+  <p><strong>全月应收：¥{{ total|floatformat:2 }}</strong>{% if missing %} · {{ missing }} 张送货单缺少明细或单价，未计入应收。{% endif %}</p>
+  <table>
+    <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in page %}<tr>{% for value in row %}<td>{{ value|default_if_none:'—' }}</td>{% endfor %}</tr>
+      {% empty %}<tr><td colspan="13">该客户当月没有送货记录</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if page.has_other_pages %}<nav class="jbr-toolbar">
+    {% if page.has_previous %}<a class="btn btn-ghost" href="?month={{ month_query }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-ghost" href="?month={{ month_query }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+  </nav>{% endif %}
+</section>
+{% endblock %}

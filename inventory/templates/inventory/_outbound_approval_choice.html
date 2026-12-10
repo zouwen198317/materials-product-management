@@ -1,0 +1,4 @@
+{% if approval_form %}
+  {{ approval_form.approval_key }}{{ approval_form.approval_key.errors }}
+  <div class="field">{{ approval_form.approver.label_tag }}{{ approval_form.approver }}{{ approval_form.approver.errors }}</div>
+{% endif %}

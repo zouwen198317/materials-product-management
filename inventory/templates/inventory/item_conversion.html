@@ -1,0 +1,8 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  {% include 'inventory/tables/item_conversion_form.html' %}
+</div>
+{% endblock %}

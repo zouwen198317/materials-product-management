@@ -1,0 +1,14 @@
+{% load jbr_money %}
+<table>
+  <thead><tr><th>物料名称</th><th>物料规格 / 单位</th><th>用途</th><th>订购数量</th><th>单价</th><th>金额</th><th>已入库 / 已直发 / 待履约</th><th class="no-print">操作</th></tr></thead>
+  <tbody>{% for line in order.lines.all %}<tr>
+    <td data-label="物料">{{ line.item.code }} · {{ line.item.name }}</td><td data-label="规格 / 单位">{{ line.spec|default:line.item.material_specification|default:'—' }} / {{ line.unit }}</td>
+    <td data-label="用途">{% if line.product %}{{ line.product }}{% endif %} {% if line.project %}{{ line.project }}{% endif %} {{ line.purpose }}{% if line.note %}<br>{{ line.note }}{% endif %}</td>
+    <td data-label="订购数量">{{ line.quantity }}</td><td data-label="单价">{{ line.unit_price|cny }}</td><td data-label="金额">{{ line.amount|cny }}</td>
+    <td data-label="履约数量">{{ line.received_qty }} / {{ line.direct_qty }} / {{ line.remaining }}{% if line.reserved_qty %}<br>待确认直发 {{ line.reserved_qty }}{% endif %}</td>
+    <td data-label="操作" class="no-print">{% if can_write and order.status == 'approved' %}
+      {% if line.to_allocate > 0 %}<a href="{% url 'purchase_move' order.pk 'receive' %}?line={{ line.pk }}">入库</a>{% endif %}
+      {% if line.to_allocate > 0 or line.batches %}<a href="{% url 'purchase_move' order.pk 'out' %}?line={{ line.pk }}">出库</a>{% endif %}
+    {% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>

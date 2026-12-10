@@ -1,0 +1,63 @@
+{% extends "inventory/base.html" %}
+{% block title %}原料分类 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>原料分类</h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    分类用于区分物料属于哪一类，新建物料时必须选择分类。列表、报表、导出都会显示分类。
+  </p>
+  <div class="btn-group" style="margin-bottom:16px">
+    {% if user.can_manage_items %}
+      <a href="{% url 'category_create' %}" class="btn btn-primary">+ 新建分类</a>
+    {% endif %}
+    <a href="{% url 'item_create' %}" class="btn btn-ghost">+ 新建物料</a>
+  </div>
+
+  {% if rows %}
+  <table>
+    <thead><tr><th>分类名称</th><th>上级分类</th><th>排序</th>
+      <th class="num">物料种类</th><th class="num">当前库存合计</th>
+      {% if show_price %}<th class="num">物料加权参考单价</th><th>最近入库日期</th><th class="num">库存估值合计</th>{% endif %}
+      <th>备注</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for c in rows %}
+      <tr>
+        <td><strong>{{ c.name }}</strong></td>
+        <td>{{ c.parent.name|default:"-" }}</td>
+        <td class="num">{{ c.sort_order }}</td>
+        <td class="num">{{ c.item_count }}</td>
+        <td class="num">{{ c.stock_total }}</td>
+        {% if show_price %}
+        <td class="num">{% if c.average_price is not None %}¥{{ c.average_price|floatformat:2 }}{% else %}-{% endif %}</td>
+        <td>{{ c.latest_price_date|date:'Y-m-d'|default:'-' }}</td>
+        <td class="num">¥{{ c.inventory_value|floatformat:2 }}{% if c.has_unpriced_stock %} + 未定价库存{% endif %}</td>
+        {% endif %}
+        <td>{{ c.note|default:"-" }}</td>
+        <td class="act">
+          <a href="{% url 'dashboard' %}?category={{ c.pk }}">查看物料</a>
+          {% if user.can_manage_items %}
+            · <a href="{% url 'category_edit' c.pk %}">编辑</a>
+          {% endif %}
+          {% if user.can_delete and not c.item_count %}
+            · <form method="post" action="{% url 'category_delete' c.pk %}" style="display:inline"
+                    onsubmit="return confirm('确定删除分类「{{ c.name }}」？')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">🗂</div>
+    <p>还没有原料分类</p>
+    {% if user.can_manage_items %}
+      <p style="margin-top:12px;font-size:13px"><a href="{% url 'category_create' %}">新建第一个分类</a>（如「导热材料」）</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

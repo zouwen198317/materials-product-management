@@ -1,0 +1,1 @@
+{% if value == None or value == '' %}<span class="sr-unknown">—</span>{% elif key == 'date' %}{{ value|date:'Y-m-d' }}{% elif key == 'delivered' %}{{ value|floatformat:'-3' }}{% elif key == 'price' %}{{ value|floatformat:'-6' }}{% elif key == 'amount' %}{{ value|floatformat:'2' }}{% else %}{{ value }}{% endif %}

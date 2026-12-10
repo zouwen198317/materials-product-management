@@ -1,0 +1,7 @@
+<fieldset style="border:0;border-top:1px solid #e5e7eb;padding:12px 0;margin:6px 0">
+  {{ line.non_field_errors }}{% for field in line.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+  <div class="form-grid">
+  {% for field in line.visible_fields %}{% if field.name != 'DELETE' %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+  </div>
+  <span hidden>{{ line.DELETE }}</span><button class="btn btn-ghost btn-sm" type="button" data-remove style="margin-top:8px">移除此行</button>
+</fieldset>

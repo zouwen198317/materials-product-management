@@ -1,0 +1,59 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  {% if retry %}<p>来源签核：<a href="{% url 'outbound_approval_detail' retry.pk %}">SQ-{{ retry.pk }}</a></p>{% endif %}
+  {% if preset_product %}
+  <p class="msg info">已按产品「{{ preset_product.name }}」的配方预填 {{ preset_line_count }} 种物料{% if not preset_valid %}；数量参数无效，请填写正数后重新生成{% elif not preset_line_count %}；该产品还没有维护配方{% endif %}。检查或修改明细后再保存出库。</p>
+  {% endif %}
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    仅领用原料。客户、领用人选填；用途{% if issue_purchase %}必填{% else %}选填{% endif %}。
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    {% if issue_purchase %}<input type="hidden" name="issue_purchase_key" value="{{ issue_purchase_key }}">{% endif %}
+    {{ formset.management_form }}
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="field">
+          <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+          {{ field }}
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+          {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      {% include 'inventory/_outbound_approval_choice.html' %}
+    </div>
+    {% for e in form.non_field_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+    {% for e in formset.non_form_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+
+    <h2 style="margin-top:26px">领料明细</h2>
+    <table class="lines-table">
+      <thead><tr><th style="width:30%">原料名称 *</th><th>原料规格</th><th style="width:12%">数量 *</th>{% if show_price %}<th style="width:15%">成本单价</th><th style="width:12%">金额</th>{% endif %}<th>备注</th><th style="min-width:130px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">＋添加原料</button></th></tr></thead>
+      <tbody class="lines-body" id="lines-body">
+        {% for f in formset %}
+        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}" {% if f.DELETE.value %}style="display:none"{% endif %}>
+          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td data-material-spec>—</td>
+          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          {% if show_price %}<td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td><td class="line-total"></td>{% endif %}
+          <td>{{ f.remark }}{{ f.remark.errors }}{{ f.non_field_errors }}</td>
+          <td>
+            {{ f.id }}<span hidden>{{ f.DELETE }}</span>
+            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if show_price %}<div class="totals">本单成本金额：<b id="lines-sum">0.00</b></div>{% endif %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% if retry %}重新提交签核{% elif is_edit %}保存领料单和明细{% elif approval_form %}提交领料签核{% else %}保存并出库{% endif %}</button>
+      {% if issue_purchase %}<button type="submit" class="btn btn-ghost" name="intent" value="purchase" formnovalidate>缺料转采购</button>{% endif %}
+      <a href="{% if is_edit %}{% url 'issue_detail' order.pk %}{% else %}{% url 'issue_list' %}{% endif %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

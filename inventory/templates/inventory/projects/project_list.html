@@ -1,0 +1,138 @@
+{% extends "inventory/base.html" %}
+{% block title %}历史履约档案 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>历史履约档案</h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:14px">
+    查询和处理旧档案的领料、合同、开票和收款。日常产品资料请到<a href="{% url 'product_list' %}">产品列表</a>维护。
+  </p>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>档案类型</label>
+      <select name="kind">
+        <option value="">全部类型（共 {{ kind_total }} 个）</option>
+        {% for k, label, cnt in kind_options %}
+          <option value="{{ k }}" {% if selected_kind == k %}selected{% endif %}>
+            {{ label }}（{{ cnt }}）
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="编号 / 名称 / 说明 / 客户">
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'project_list' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      {% if user.can_manage_projects %}
+        <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm">+ 新建档案</a>
+      {% endif %}
+      {% if user.can_outbound %}
+        <a href="{% url 'issue_list' %}" class="btn btn-ghost btn-sm">全部领料记录</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if show_cost and unmapped_count %}
+  <div class="msg warning">
+    有 {{ unmapped_count }} 张组装单没有指定归属档案，其材料成本 ¥{{ unmapped_cost }} 未计入任何档案。
+    <a href="/production/assemblies/">去处理</a>
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <p style="font-size:13px;color:#6b7280;margin-bottom:10px">
+    共 {{ count }} 个档案{% if selected_kind or keyword %}（已筛选）{% endif %}
+  </p>
+  <table>
+    <thead><tr><th>类型</th><th>编号</th><th>名称</th><th>客户</th><th>负责人</th><th>状态</th>
+      <th class="num">出库单</th><th class="num">设备</th><th class="num">领用数量</th>{% if show_cost %}<th class="num">平均成本单价</th>
+      <th class="num">材料成本（元）</th>{% endif %}
+      {% if show_any_amount %}
+        <th class="num">合同金额</th><th class="num">已收</th><th class="num">还欠</th>
+        <th>收款进度</th><th class="num">已开票</th>
+      {% endif %}
+      <th>{% if user.can_manage_projects %}<a class="btn btn-ghost btn-sm" href="{% url 'project_create' %}">+ 新建</a>{% endif %}</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><span class="badge kind-{{ r.project.kind }}">{{ r.project.get_kind_display }}</span></td>
+        <td>{{ r.project.code }}</td>
+        <td><a href="{% url 'project_detail' r.project.pk %}" style="color:#2563eb"><strong>{{ r.project.name }}</strong></a></td>
+        <td>{{ r.project.customer.name|default:"-" }}</td>
+        <td>{{ r.manager_name }}</td>
+        <td>{{ r.project.get_status_display }}</td>
+        <td class="num">{{ r.order_count }}</td>
+        <td class="num">{{ r.device_count }}</td>
+        <td class="num">{{ r.qty }}</td>
+        {% if show_cost %}<td class="num">{% if r.unit_cost is not None %}¥{{ r.unit_cost }}{% else %}-{% endif %}</td>
+        <td class="num"><strong>{{ r.cost }}</strong></td>{% endif %}
+        {% if show_any_amount %}
+          {% if r.show_amount %}
+          <td class="num">{% if r.project.contract_amount %}¥{{ r.project.contract_amount }}{% else %}<span style="color:#9ca3af">未填</span>{% endif %}</td>
+          <td class="num in">¥{{ r.project.paid_amount }}</td>
+          <td class="num {% if r.unpaid and r.unpaid > 0 %}out{% endif %}">
+            {% if r.unpaid is not None %}¥{{ r.unpaid }}{% else %}—{% endif %}</td>
+          <td>
+            {% if r.progress is not None %}
+              <div style="display:flex;align-items:center;gap:6px">
+                <div style="flex:1;height:6px;background:#e5e7eb;border-radius:3px;min-width:50px">
+                  <div style="width:{{ r.progress }}%;height:6px;border-radius:3px;background:{% if r.progress >= 100 %}#059669{% else %}#2563eb{% endif %}"></div>
+                </div>
+                <span style="font-size:12px;color:#6b7280">{{ r.progress }}%</span>
+              </div>
+            {% else %}<span style="color:#9ca3af">—</span>{% endif %}
+          </td>
+          <td class="num">¥{{ r.invoiced }}</td>
+          {% else %}
+          <td colspan="5" style="text-align:center;color:#9ca3af;font-size:12px">无权查看</td>
+          {% endif %}
+        {% endif %}
+        <td><div class="act">
+          <a href="{% url 'project_detail' r.project.pk %}">明细</a>
+          {% if user.can_manage_projects %}
+            · <a href="{% url 'project_edit' r.project.pk %}">编辑</a>
+          {% endif %}
+          {% if user.can_outbound %}
+            · <a href="{% url 'project_issue' r.project.pk %}" style="color:#059669">领料</a>
+          {% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'project_delete' r.project.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除档案「{{ r.project.code }} {{ r.project.name }}」？\n如果它已有领料单或组装单，会自动改为「已归档」而不是删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><th colspan="9" style="text-align:right">合计</th>{% if show_cost %}<th></th><th class="num">{{ total_cost }}</th>{% endif %}
+        {% if show_any_amount %}<th colspan="5"></th>{% endif %}
+        <th></th></tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">📁</div>
+    {% if selected_kind or keyword %}
+      <p>没有符合条件的档案</p>
+      <p style="margin-top:12px;font-size:13px"><a href="{% url 'project_list' %}">清除筛选条件</a></p>
+    {% else %}
+      <p>还没有档案</p>
+      {% if user.can_manage_projects %}
+        <p style="margin-top:12px;font-size:13px">
+          <a href="{% url 'project_create' %}">新建档案</a>
+        </p>
+      {% else %}
+        <p style="margin-top:12px;font-size:13px">请让管理员或项目经理创建</p>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

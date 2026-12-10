@@ -1,0 +1,330 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ project.name }} - 项目领料与材料成本 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2><span class="badge kind-{{ project.kind }}" style="font-size:12px;vertical-align:middle">{{ project.get_kind_display }}</span>
+    {{ project.code }} {{ project.name }}
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:10px">
+      {{ project.get_status_display }}{% if project.manager_name %} · 负责人 {{ project.manager_name }}{% endif %}
+    </span>
+  </h2>
+  <div class="btn-group">
+    {% if user.can_outbound %}
+      <a href="#issue-panel" class="btn btn-primary">继续领料 / 添加领料</a>
+    {% endif %}
+    {% if user.can_manage_projects %}
+      <a href="{% url 'project_edit' project.pk %}" class="btn btn-ghost">编辑项目</a>
+    {% endif %}
+    <a href="{% url 'project_documents' project.pk %}" class="btn btn-ghost">
+      项目文档{% if doc_missing %} <span class="badge low" style="font-size:11px">缺 {{ doc_missing }} 项</span>{% endif %}
+    </a>
+    {% if show_amount %}
+      <a href="{% url 'project_receipt_create' project.pk %}" class="btn btn-ghost">登记收款</a>
+      <a href="{% url 'project_invoice_create' project.pk %}" class="btn btn-ghost">登记开票</a>
+    {% endif %}
+    <a href="{% url 'project_list' %}" class="btn btn-ghost">返回项目列表</a>
+  </div>
+</div>
+
+{% if show_amount %}
+<div class="card">
+  <h2>合同与回款
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      合同价、收了多少、还欠多少、开票多少</span>
+  </h2>
+  <div class="stats" style="margin-bottom:0">
+    <div class="stat">
+      <div class="label">合同金额</div>
+      <div class="value">{% if project.contract_amount %}¥{{ project.contract_amount }}{% else %}<span style="font-size:16px;color:#9ca3af">未填</span>{% endif %}</div>
+    </div>
+    <div class="stat ok">
+      <div class="label">已收金额</div>
+      <div class="value">¥{{ project.paid_amount }}</div>
+      {% if project.overpaid_amount %}
+        <div style="font-size:12px;color:#b45309;margin-top:2px">超合同 ¥{{ project.overpaid_amount }}</div>
+      {% endif %}
+      {% if project.payment_progress is not None %}
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">进度 {{ project.payment_progress }}%</div>
+      {% endif %}
+    </div>
+    <div class="stat {% if project.unpaid_amount and project.unpaid_amount > 0 %}warn{% endif %}">
+      <div class="label">还欠</div>
+      <div class="value">
+        {% if project.unpaid_amount is not None %}¥{{ project.unpaid_amount }}{% else %}—{% endif %}
+      </div>
+    </div>
+    <div class="stat">
+      <div class="label">已开票</div>
+      <div class="value">¥{{ project.invoiced_amount }}</div>
+      {% if project.overinvoiced_amount %}
+        <div style="font-size:12px;color:#b45309;margin-top:2px">超合同 ¥{{ project.overinvoiced_amount }}</div>
+      {% endif %}
+      {% if project.invoice_progress is not None %}
+        <div style="font-size:12px;color:#6b7280;margin-top:2px">进度 {{ project.invoice_progress }}%</div>
+      {% endif %}
+    </div>
+    <div class="stat {% if project.uninvoiced_amount and project.uninvoiced_amount > 0 %}warn{% endif %}">
+      <div class="label">还可开票</div>
+      <div class="value">
+        {% if project.uninvoiced_amount is not None %}¥{{ project.uninvoiced_amount }}{% else %}—{% endif %}
+      </div>
+    </div>
+  </div>
+  {% if project.customer %}
+    <p style="margin-top:14px;font-size:13px;color:#6b7280">
+      客户：<a href="{% url 'customer_business_detail' project.customer.pk %}" style="color:#2563eb">{{ project.customer.name }}</a>
+    </p>
+  {% endif %}
+</div>
+
+{% if invoices %}
+<div class="card">
+  <h2>开票记录 <span style="float:right"><a class="btn btn-ghost btn-sm" href="{% url 'project_invoice_create' project.pk %}">+ 新增开票</a></span></h2>
+  <table>
+    <thead><tr><th>开票日期</th><th class="num">金额</th><th>发票号</th>
+      <th>发票类型</th><th>备注</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td>{{ inv.invoice_date }}</td>
+        <td class="num in">¥{{ inv.amount }}</td>
+        <td>{{ inv.invoice_no|default:"-" }}</td>
+        <td>{{ inv.invoice_type|default:"-" }}</td>
+        <td>{{ inv.note|default:"-" }}</td>
+        <td>
+          <a href="{% url 'project_invoice_edit' inv.pk %}">编辑</a>
+          <form method="post" action="{% url 'project_invoice_delete' inv.pk %}"
+                style="display:inline"
+                onsubmit="return confirm('确定删除这笔 ¥{{ inv.amount }} 的开票记录？')">
+            {% csrf_token %}
+            <button type="submit" class="link danger">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if project_receipts %}
+<div class="card">
+  <h2>项目收款记录 <span style="float:right"><a class="btn btn-ghost btn-sm" href="{% url 'project_receipt_create' project.pk %}">+ 新增收款</a></span></h2>
+  <table>
+    <thead><tr><th>收款日期</th><th class="num">金额</th><th>方式</th><th>经办人</th><th>备注</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for receipt in project_receipts %}
+      <tr>
+        <td>{{ receipt.receipt_date }}</td>
+        <td class="num in">¥{{ receipt.amount }}</td>
+        <td>{{ receipt.method|default:"-" }}</td>
+        <td>{{ receipt.operator_display }}</td>
+        <td>{{ receipt.note|default:"-" }}</td>
+        <td><a href="{% url 'project_receipt_edit' receipt.pk %}">编辑</a> <form method="post" action="{% url 'project_receipt_delete' receipt.pk %}" onsubmit="return confirm('确定删除这笔收款记录？')">
+          {% csrf_token %}<button type="submit" class="link danger">删除</button>
+        </form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}
+
+{% if user.can_outbound %}
+<div class="card" id="issue-panel">
+  <h2>领料 —— 选择物料和数量</h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    指定签核人后，批准时才扣减库存并计入实际用料。库存不足时整单不出库。
+  </p>
+  <form method="post" action="{% url 'project_issue' project.pk %}">
+    {% csrf_token %}
+    {{ issue_formset.management_form }}
+    <div class="form-grid">
+      {% for field in issue_form %}
+        <div class="field">
+          <label>{{ field.label }}</label>
+          {{ field }}
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      {% include 'inventory/_outbound_approval_choice.html' %}
+    </div>
+    {% for e in issue_form.non_field_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+    {% for e in issue_formset.non_form_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+
+    <h2 style="margin-top:26px">领用物料</h2>
+    <table class="lines-table">
+      <thead><tr><th style="width:35%">物料名称</th><th>物料规格</th><th style="width:15%">数量 *</th>
+        <th>备注</th><th style="min-width:150px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">+ 添加物料</button></th></tr></thead>
+      <tbody class="lines-body" id="issue-lines-body">
+        {% for f in issue_formset %}
+        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}">
+          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td data-material-spec>—</td><td>{{ f.quantity }}</td>
+          <td>{{ f.remark }}</td>
+          <td>
+            {{ f.id }}{% if f.instance.pk %}{{ f.DELETE }}{% endif %}
+            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% if approval_form %}提交领料签核{% else %}保存并领料出库{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="stats">
+  {% if show_cost %}
+  <div class="stat">
+    <div class="label">项目材料成本</div>
+    <div class="value">¥{{ material_cost }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">本项目生产领料成本</div>
+    <div class="value">¥{{ assembly_cost }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">合计材料成本</div>
+    <div class="value">¥{{ total_cost }}</div>
+  </div>
+  {% endif %}
+  <div class="stat">
+    <div class="label">出库单数 / 物料种类</div>
+    <div class="value">{{ orders|length }} / {{ item_rows|length }}</div>
+  </div>
+</div>
+
+{% if show_cost %}<div class="card">
+  <h2>{{ project.code }} {{ project.name }} · 按物料汇总{% if user.can_outbound %}<span style="float:right"><a class="btn btn-ghost btn-sm" href="#issue-panel">+ 添加实际领料</a></span>{% endif %}</h2>
+  {% if item_rows %}
+  <table>
+    <thead><tr><th>物料编码</th><th>物料名称</th><th>物料规格</th><th>分类</th><th class="num">领用数量</th>
+      <th class="num">成本单价</th><th class="num">金额</th><th>单价来源 / 领料日期</th><th>用在哪台设备</th></tr></thead>
+    <tbody>
+      {% for r in item_rows %}
+      <tr>
+        <td>{{ r.item.code }}</td>
+        <td><strong>{{ r.item.name }}</strong></td><td>{{ r.item.material_specification|default:"—" }}</td>
+        <td>{{ r.item.category.name }}</td>
+        <td class="num">{{ r.qty }} {{ r.item.unit }}</td>
+        <td class="num">{{ r.avg_price }}</td>
+        <td class="num"><strong>{{ r.cost }}</strong></td>
+        <td style="font-size:12px;color:#6b7280">{{ r.sources }}{% if r.price_dates %}<br>{{ r.price_dates }}{% endif %}</td>
+        <td style="font-size:12px;color:#6b7280">{{ r.devices }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="6" style="text-align:right">小计</th><th class="num">{{ material_cost }}</th><th colspan="2"></th></tr></tfoot>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">📦</div><p>这个项目还没有领用出库记录</p></div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if show_cost and by_category %}
+<div class="card">
+  <h2>成本构成（按分类）</h2>
+  <table>
+    <thead><tr><th>分类</th><th class="num">金额</th><th>占比</th></tr></thead>
+    <tbody>
+      {% for name, amount, pct in by_category %}
+      <tr><td>{{ name }}</td><td class="num">{{ amount }}</td>
+        <td>{{ pct }}%</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if show_cost and material_rows %}
+<div class="card">
+  <h2>本项目生产领料（组装单）</h2>
+  <table>
+    <thead><tr><th>组装单号</th><th>生产日期</th><th>产品名称</th><th>产品规格</th><th>原料名称</th><th>原料规格</th>
+      <th class="num">扣减数量</th><th class="num">库存参考单价</th><th>价格来源 / 日期</th><th class="num">金额</th></tr></thead>
+    <tbody>
+      {% for r in material_rows %}
+      <tr>
+        <td><a href="{% url 'assembly_detail' r.order.pk %}" style="color:#2563eb">{{ r.order.order_no }}</a></td>
+        <td>{{ r.order.assemble_date }}</td>
+        <td>{{ r.order.product.name }} ×{{ r.order.quantity }}</td>
+        <td>{{ r.order.product.material_specification|default:"—" }}</td><td>{{ r.component.name }}</td><td>{{ r.component.material_specification|default:"—" }}</td>
+        <td class="num out">-{{ r.required }}</td>
+        <td class="num">{{ r.price|default_if_none:"-" }}</td>
+        <td>{{ r.price_source }}{% if r.price_date %} / {{ r.price_date|date:'Y-m-d' }}{% endif %}</td>
+        <td class="num">{{ r.amount }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>项目设备 <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">领料时可以指定用在哪台设备上</span>{% if user.can_manage_projects %}<span style="float:right"><a class="btn btn-ghost btn-sm" href="#project-device-add">+ 添加设备</a></span>{% endif %}</h2>
+  {% if devices %}
+  <table>
+    <thead><tr><th>设备编号</th><th>设备名称</th><th>型号</th><th>安装位置</th>{% if user.can_delete or user.can_manage_projects %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for d in devices %}
+      <tr><td>{{ d.code }}</td><td>{{ d.name }}</td>
+        <td>{{ d.model|default:"-" }}</td><td>{{ d.location|default:"-" }}</td>
+        {% if user.can_delete %}<td><a href="{% url 'project_device_edit' d.pk %}">编辑</a> <form method="post" action="{% url 'project_device_delete' d.pk %}" onsubmit="return confirm('确定删除设备 {{ d.code }} {{ d.name }}？被领料单引用的设备不会删除。')">{% csrf_token %}<button type="submit" class="link danger">删除</button></form></td>{% elif user.can_manage_projects %}<td><a href="{% url 'project_device_edit' d.pk %}">编辑</a></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af;margin-bottom:12px">还没有设备{% if not user.can_manage_projects %}，请让项目经理添加{% endif %}</p>
+  {% endif %}
+
+  {% if user.can_manage_projects %}
+  <form id="project-device-add" method="post" action="{% url 'project_device_create' project.pk %}" class="filterbar" style="margin-top:14px">
+    {% csrf_token %}
+    {% for field in device_form %}
+      <div class="field">
+        <label>{{ field.label }}</label>
+        {{ field }}
+      </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-ghost">+ 添加设备</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>领料出库单据</h2>
+  {% if orders %}
+  <table>
+    <thead><tr><th>领料单号</th><th>日期</th><th>客户</th><th>设备</th><th>领用人</th>
+      <th class="num">数量</th><th>用途说明</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><a href="{% url 'issue_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.outbound_date }}</td>
+        <td>{{ o.customer_name|default:"-" }}</td>
+        <td>{{ o.device.name|default:"-" }}</td>
+        <td>{{ o.receiver_name }}</td>
+        <td class="num out">-{{ o.total_qty }}</td>
+        <td>{{ o.usage_note|default:"-" }}</td>
+        <td><div class="act"><a href="{% url 'issue_detail' o.pk %}" style="color:#2563eb">详情</a>
+          {% if user.can_outbound %}· <a href="{% url 'issue_edit' o.pk %}">编辑明细</a>{% endif %}
+          {% if user.can_delete %}· <form method="post" action="{% url 'issue_delete' o.pk %}" style="display:inline" onsubmit="return confirm('确定删除领料单 {{ o.order_no }}？库存会按整单数量退回。')">{% csrf_token %}<button class="link danger" type="submit">删除</button></form>{% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af">暂无</p>
+  {% endif %}
+  <div class="form-actions"><a href="{% url 'project_list' %}" class="btn btn-ghost">返回项目列表</a></div>
+</div>
+{% endblock %}

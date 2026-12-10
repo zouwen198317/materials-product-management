@@ -1,0 +1,42 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ doc.number }} · {{ doc.report_label }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card" style="overflow-wrap:anywhere">
+  <h2>{{ doc.number }} · {% if doc.department == 'procurement' %}材料承认申请{% else %}生产送检申请{% endif %}</h2>
+  <div class="jbr-toolbar no-print">
+    {% if printing %}{% include 'inventory/_print_button.html' %}{% else %}
+    <a class="btn btn-ghost" href="{{ back_url }}">返回申请列表</a>
+    <a class="btn btn-ghost" href="?format=print" target="_blank" rel="noopener">打印</a>
+    {% if can_accept %}<form method="post">{% csrf_token %}<button class="btn btn-primary" type="submit" name="action" value="accept">受理测试</button></form>{% endif %}
+    {% if can_cancel %}<form method="post" onsubmit="return confirm('撤回这份尚未受理的送检申请？')">{% csrf_token %}<button class="btn btn-ghost" type="submit" name="action" value="cancel">撤回申请</button></form>{% endif %}
+    {% endif %}
+  </div>
+  <dl class="jbr-fields">
+    <div><dt>送检对象</dt><dd>{% if doc.item_kind == 'finished' %}成品{% else %}原料{% endif %} · {{ doc.item_code }} · {{ doc.item_name }}</dd></div>
+    <div><dt>送检规格</dt><dd>{{ doc.material_specification|default:'—' }}</dd></div>
+    <div><dt>样品 / 批次</dt><dd>{{ doc.batch|default:'—' }}</dd></div>
+    {% if doc.supplier %}<div><dt>供应商</dt><dd>{{ doc.supplier.name }}</dd></div>{% endif %}
+    <div><dt>申请部门 / 申请人</dt><dd>{{ doc.get_department_display }} · {{ doc.applicant_name }}</dd></div>
+    <div><dt>申请时间</dt><dd>{{ doc.submitted_at|date:'Y-m-d H:i' }}</dd></div>
+    <div><dt>期望完成日期</dt><dd>{{ doc.due_date|date:'Y-m-d'|default:'—' }}</dd></div>
+    <div><dt>状态</dt><dd>{{ doc.get_status_display }}</dd></div>
+    {% if doc.accepted_at %}<div><dt>受理人 / 时间</dt><dd>{{ doc.accepted_by.get_full_name|default:doc.accepted_by.username|default:'—' }} · {{ doc.accepted_at|date:'Y-m-d H:i' }}</dd></div>{% endif %}
+  </dl>
+  <h3>测试项目、要求及判定标准</h3><p style="white-space:pre-wrap">{{ doc.requirements }}</p>
+  {% if doc.report %}
+  <hr><h3>{{ doc.report_label }}</h3>
+  <dl class="jbr-fields">
+    <div><dt>测试结论</dt><dd>{{ doc.get_result_display }}</dd></div>
+    <div><dt>出具人 / 时间</dt><dd>{{ doc.reported_by.get_full_name|default:doc.reported_by.username|default:'—' }} · {{ doc.reported_at|date:'Y-m-d H:i' }}</dd></div>
+    <div><dt>报告附件</dt><dd>{% if printing %}{{ doc.report_name }}{% else %}<a href="{% url 'engineering_test_report' doc.pk %}">{{ doc.report_name }}</a>{% endif %}</dd></div>
+  </dl>
+  <p style="white-space:pre-wrap">{{ doc.result_note }}</p>
+  {% endif %}
+  {% if form %}<hr><h3>出具{{ doc.report_label }}</h3>
+  <form method="post" enctype="multipart/form-data" class="no-print">
+    {% csrf_token %}<input type="hidden" name="action" value="report">
+    {% include 'inventory/engineering_tests/fields.html' %}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">归档报告并通知申请部门</button></div>
+  </form>{% endif %}
+</section>
+{% endblock %}

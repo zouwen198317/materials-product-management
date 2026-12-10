@@ -1,0 +1,23 @@
+{% extends "inventory/base.html" %}
+{% block title %}进项发票 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>进项发票 <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <p style="margin:-8px 0 14px;color:#64748b">发票登记只用于票据查询与核对，不会自动改变入库数量、采购成本或应付金额；付款仍以供应商付款记录为准。</p>
+  <form method="post" class="filterbar" style="align-items:flex-end">{% csrf_token %}
+    {% for field in form %}<div class="field"><label>{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small style="color:#b91c1c">{{ error }}</small>{% endfor %}</div>{% endfor %}
+    <button class="btn btn-primary" type="submit">登记发票</button>
+  </form>
+  <form method="get" class="filterbar">
+    <div class="field"><label>开始日期</label><input type="date" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label>结束日期</label><input type="date" name="to" value="{{ date_to }}"></div>
+    <div class="field"><label>关键词</label><input type="search" name="q" value="{{ keyword }}" placeholder="供应商 / 发票号 / 入库单号"></div>
+    <button class="btn btn-primary" type="submit">查询</button><a class="btn btn-ghost" href="{% url 'supplier_invoice_list' %}">重置</a>
+    <a class="btn btn-ghost" href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}export=xlsx">导出 Excel</a>
+  </form>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>开票日期</th><th>供应商</th><th>发票号码</th><th>发票类型</th><th>关联入库单</th><th class="num">价税合计</th><th class="num">税额</th><th>备注</th><th class="no-print">操作</th></tr></thead>
+    <tbody>{% for invoice in invoices %}<tr><td>{{ invoice.invoice_date|date:'Y-m-d' }}</td><td>{{ invoice.supplier.name }}</td><td>{{ invoice.invoice_no|default:'-' }}</td><td>{{ invoice.invoice_type|default:'-' }}</td><td>{{ invoice.inbound_order.order_no|default:'-' }}</td><td class="num">¥{{ invoice.amount|floatformat:2 }}</td><td class="num">{% if invoice.tax_amount is not None %}¥{{ invoice.tax_amount|floatformat:2 }}{% else %}-{% endif %}</td><td>{{ invoice.note|default:'-' }}</td><td class="no-print"><a href="{% url 'supplier_invoice_edit' invoice.pk %}">编辑</a> {% if user.can_delete %}<form method="post" action="{% url 'supplier_invoice_delete' invoice.pk %}" style="display:inline" onsubmit="return confirm('确认删除该发票记录？')">{% csrf_token %}<button class="link danger">删除</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="9" style="text-align:center">暂无进项发票</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

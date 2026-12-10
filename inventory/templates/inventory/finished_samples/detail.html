@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}
+{% block title %}成品样品领用 {{ doc.number }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>成品样品领用 {{ doc.number }}</h2>
+  <div class="jbr-toolbar no-print"><a href="{% url 'finished_sample_list' %}" class="btn btn-ghost">返回领用列表</a>{% include 'inventory/_print_button.html' %}</div>
+  <p><strong>{{ doc.get_status_display }}</strong> · {{ department }} · {{ doc.applicant }} · {{ doc.submitted_at|date:'Y-m-d H:i' }}</p>
+  <p><strong>成品：</strong>{{ doc.product_label }}　<strong>数量：</strong>{{ doc.quantity|floatformat:'-3' }} {{ doc.unit }}</p>
+  <p><strong>期望领用日期：</strong>{{ doc.needed_date|date:'Y-m-d'|default:'—' }}</p>
+  <p><strong>用途：</strong>{{ doc.purpose|linebreaksbr }}</p>
+  {% if doc.reviewed_at %}<p><strong>审核：</strong>{{ doc.reviewed_by }} · {{ doc.reviewed_at|date:'Y-m-d H:i' }}{% if doc.review_note %} · {{ doc.review_note|linebreaksbr }}{% endif %}</p>{% endif %}
+  {% if doc.issued_at %}<p><strong>发放：</strong>{{ doc.issued_by }} · {{ doc.issued_at|date:'Y-m-d H:i' }}</p>{% endif %}
+  {% if doc.closed_at %}<p><strong>{{ doc.get_status_display }}：</strong>{{ doc.closed_by }} · {{ doc.closed_at|date:'Y-m-d H:i' }}{% if doc.close_note %} · {{ doc.close_note|linebreaksbr }}{% endif %}</p>{% endif %}
+  {% if actions %}<form method="post" class="no-print">{% csrf_token %}
+    {% include 'inventory/engineering_tests/fields.html' %}
+    <div class="form-actions">{% for value,label in actions %}<button class="btn {% if value == 'issue' or value == 'approve' %}btn-primary{% else %}btn-ghost{% endif %}" name="action" value="{{ value }}">{{ label }}</button>{% endfor %}</div>
+  </form>{% endif %}
+</section>
+{% endblock %}

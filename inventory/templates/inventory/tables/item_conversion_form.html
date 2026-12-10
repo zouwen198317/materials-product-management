@@ -1,0 +1,20 @@
+<p><strong>{{ item.code }} · {{ item.name }}</strong></p>
+<p>{{ source_label }} → {{ target_label }}</p>
+{% if blocked %}
+  <p class="msg error" role="alert">{{ blocked }}</p>
+{% else %}
+  <form action="{{ action_url }}" method="post">
+    {% csrf_token %}
+    {{ form.version }}
+    {% for error in form.version.errors %}<p class="msg error" role="alert">{{ error }}</p>{% endfor %}
+    <div class="jbr-fields">
+      {% for field in form.visible_fields %}<div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<p class="low" role="alert">{{ error }}</p>{% endfor %}
+      </div>{% endfor %}
+    </div>
+    <div class="jbr-toolbar"><button class="btn btn-primary" type="submit">确认转为{{ target_label }}</button></div>
+  </form>
+{% endif %}
+<a class="btn btn-ghost btn-sm" href="{{ back_url }}" data-conversion-back>返回列表</a>

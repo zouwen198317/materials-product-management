@@ -1,0 +1,32 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{% if source %}{{ source.number }}{% else %}缺料采购需求{% endif %} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{% if source %}缺料采购需求 {{ source.number }}{% else %}缺料采购需求{% endif %}</h2>
+  <div class="btn-group">
+    <a class="btn btn-ghost" href="{% url 'issue_list' %}">领料单</a>
+    {% if source %}<a class="btn btn-ghost" href="{% url 'issue_purchase_list' %}">需求列表</a>{% endif %}
+    {% if can_resume %}<a class="btn btn-ghost" href="{% url 'issue_create' %}?resume_purchase={{ source.pk }}">按原需求重新填领料单</a>{% endif %}
+  </div>
+  {% if source %}
+    <p>{{ source.requester }} · {{ source.created_at|date:'Y-m-d H:i' }}</p>
+    <p><strong>用途：</strong>{{ source.payload.header.usage_note|linebreaksbr }}</p>
+    {% for group in groups %}
+      <h3>建议供应商：{{ group.label }}</h3>
+      <p>{% if group.order %}{{ group.order.order_no }} · {{ group.order.get_status_display }}
+        {% if group.url %}<a class="btn btn-ghost btn-sm" href="{{ group.url }}">查看采购单</a>{% endif %}
+        {% elif group.url %}<a class="btn btn-primary btn-sm" href="{{ group.url }}">生成采购单草稿</a>
+        {% else %}待采购办理{% endif %}</p>
+      <table><thead><tr><th>原料名称</th><th>原料规格</th><th>需领数量</th><th>申请时库存</th><th>建议采购数量</th><th>备注</th></tr></thead><tbody>
+      {% for row in group.rows %}<tr><td>{{ row.name }}</td><td>{{ row.specification|default:"—" }}</td><td>{{ row.requested }} {{ row.unit }}</td><td>{{ row.stock }} {{ row.unit }}</td><td>{{ row.quantity }} {{ row.unit }}</td><td>{{ row.note|default:'—' }}</td></tr>{% endfor %}
+      </tbody></table>
+    {% endfor %}
+  {% else %}
+    <table><thead><tr><th>需求单号</th><th>申请人</th><th>提交时间</th><th>用途</th></tr></thead><tbody>
+    {% for row in page %}<tr><td><a href="{% url 'issue_purchase_detail' row.pk %}">{{ row.number }}</a></td><td>{{ row.requester }}</td><td>{{ row.created_at|date:'Y-m-d H:i' }}</td><td>{{ row.payload.header.usage_note|truncatechars:120 }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">暂无缺料采购需求</td></tr>{% endfor %}
+    </tbody></table>
+    {% include 'inventory/purchases/_pagination.html' with query='' %}
+  {% endif %}
+</section>
+{% endblock %}

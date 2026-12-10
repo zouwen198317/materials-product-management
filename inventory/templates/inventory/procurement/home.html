@@ -1,0 +1,91 @@
+{% extends "inventory/base.html" %}
+{% block title %}采购 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="btn-group" style="margin-bottom:14px">
+  {% if can_read_purchases %}<a href="{% url 'purchase_list' %}" class="btn btn-primary">采购单列表</a>{% endif %}
+  <a href="{% url 'inbound_list' %}" class="btn btn-ghost">采购入库记录</a>
+  <a href="{% url 'supplier_list' %}" class="btn btn-ghost">供应商列表</a>
+  <a href="{% url 'dashboard' %}" class="btn btn-ghost">原料列表</a>
+</div>
+<div class="stats">
+  <div class="stat">
+    <div class="label">采购件种类</div>
+    <div class="value">{{ item_count }}</div>
+  </div>
+  <div class="stat {% if low_count %}warn{% else %}ok{% endif %}">
+    <div class="label">需补货（低于安全库存）</div>
+    <div class="value">{{ low_count }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">启用中的供应商</div>
+    <div class="value">{{ supplier_count }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">入库单总数</div>
+    <div class="value">{{ inbound_count }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">本月入库单</div>
+    <div class="value">{{ month_inbound }}</div>
+  </div>
+  {% if payable %}
+  <div class="stat {% if payable.overdue_count %}warn{% endif %}">
+    <div class="label">还欠供应商</div>
+    <div class="value">¥{{ payable.unpaid }}</div>
+    {% if payable.overdue_count %}
+      <div style="font-size:12px;color:#dc2626;margin-top:2px">逾期 {{ payable.overdue_count }} 笔，¥{{ payable.overdue_amount }}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if low_items %}
+<div class="card">
+  <h2 style="border-bottom-color:#fecaca;color:#991b1b">⚠ 需要补货的采购件</h2>
+  <table>
+    <thead><tr><th>物料编码</th><th>物料名称</th><th>分类</th><th>物料规格</th>
+      <th class="num">当前库存</th><th class="num">安全库存</th><th>默认供应商</th><th>供应商电话</th></tr></thead>
+    <tbody>
+      {% for it in low_items %}
+      <tr>
+        <td>{{ it.code }}</td><td><strong>{{ it.name }}</strong></td>
+        <td>{{ it.category.name }}</td><td>{{ it.material_specification|default:"—" }}</td>
+        <td class="num low">{{ it.current_stock }}</td><td class="num">{{ it.min_stock }}</td>
+        <td>{{ it.supplier.name|default:"-" }}</td>
+        <td>{{ it.supplier.phone|default:"-" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>最近入库单</h2>
+  {% if recent %}
+  <table>
+    <thead><tr><th>入库单号</th><th>日期</th><th>供应商</th><th>采购单号</th>
+      <th>送货单号</th><th>物料名称</th><th>型号规格</th><th class="num">数量</th>{% if can_read_purchases %}<th class="num">金额</th>{% endif %}<th>经办人</th></tr></thead>
+    <tbody>
+      {% for o in recent %}
+      <tr>
+        <td><a href="{% url 'inbound_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.inbound_date }}</td>
+        <td>{{ o.supplier.name|default:"-" }}</td>
+        <td>{{ o.purchase_no|default:"-" }}</td>
+        <td>{{ o.receipt_no|default:"-" }}</td>
+        <td>{% if o.preview_material %}{{ o.preview_material.name }}{% elif o.material_count %}<a href="{% url 'inbound_detail' o.pk %}">多物料（{{ o.material_count }} 种）</a>{% else %}—{% endif %}</td>
+        <td>{{ o.preview_material.material_specification|default:"—" }}</td>
+        <td class="num">{{ o.total_qty }}</td>
+        {% if can_read_purchases %}<td class="num">{{ o.total_amount }}</td>{% endif %}
+        <td>{{ o.operator_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">🚚</div><p>还没有物料入库单，点上面「物料入库」开始</p></div>
+  {% endif %}
+</div>
+{% endblock %}

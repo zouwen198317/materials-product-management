@@ -1,0 +1,46 @@
+{% extends 'inventory/base.html' %}
+{% block title %}送货单报表 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/procurement/return_styles.html' %}
+{% include 'inventory/procurement/supplier_delivery_styles.html' %}
+<section class="sr-workspace sd-workspace" aria-labelledby="sd-title">
+  <header class="sr-heading"><div><h1 id="sd-title">送货单报表</h1><span>送货单报表</span></div>
+    <a class="sd-excel" href="?{{ params }}&amp;fmt=xlsx"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 12l4 5m0-5-4 5m7-5h2m-2 5h2"/></svg>导出到Excel</a>
+  </header>
+  <div class="sr-panel sd-panel">
+    <form class="sd-filters" method="get" aria-label="筛选送货单报表">
+      <input type="hidden" name="size" value="{{ page.paginator.per_page }}">
+      <div class="sd-filter sd-number"><label for="{{ form.delivery_no.id_for_label }}">送货单号:</label>{{ form.delivery_no }}</div>
+      <div class="sd-filter"><label for="{{ form.purchase_no.id_for_label }}">采购订单号:</label>{{ form.purchase_no }}</div>
+      <div class="sd-filter"><label for="{{ form.code.id_for_label }}">物料编码:</label>{{ form.code }}</div>
+      <div class="sd-filter sd-dates"><label for="{{ form.dates.id_for_label }}">时间:</label>{{ form.dates }}<label class="sr-visually-hidden" for="{{ form.date_field.id_for_label }}">日期口径</label>{{ form.date_field }}</div>
+      <div class="sd-filter"><label for="{{ form.filter_date.id_for_label }}">是否过滤:</label>{{ form.filter_date }}</div>
+      <button type="submit" class="sr-primary sd-search" title="查询" aria-label="查询"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button>
+    </form>
+    {% if form.errors %}<ul class="sd-errors" role="alert">{% for field in form %}{% for error in field.errors %}<li>{{ field.label }}：{{ error }}</li>{% endfor %}{% endfor %}</ul>{% endif %}
+    <div class="sr-grid sd-grid" role="region" tabindex="0" aria-label="供应商送货明细">
+      <table class="sr-table sd-table">
+        <colgroup><col style="width:2%">{% for key, label, width in columns %}<col style="width:{{ width }}%">{% endfor %}</colgroup>
+        <thead><tr><th scope="col"><span class="sr-visually-hidden">序号</span></th>{% for key, label, width in columns %}<th scope="col"{% if key == 'open_qty' %} title="同一采购行当前未交量，计算时不受日期筛选影响"{% elif key == 'price' %} title="优先使用供应商送货单价，否则取采购成交单价；不推算含税价格"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row_url, cells in entries %}<tr><td data-label="序号"><a class="sd-row-number" href="{{ row_url }}" title="查看送货明细">{{ page.start_index|add:forloop.counter0 }}</a></td>
+          {% for key, label, value in cells %}<td data-label="{{ label }}"{% if key == 'spec' %} class="sd-spec"{% endif %}>
+          {% if value == None or value == '' %}<span class="sr-unknown">—</span>
+          {% elif key == 'gift' %}<span class="sd-badge{% if value == '赠品' %} sd-gift{% endif %}">{{ value }}</span>
+          {% elif key == 'price' or key == 'with_tax' %}{{ value|floatformat:'-6' }}
+          {% elif key == 'ordered' or key == 'delivered' or key == 'open_qty' %}{{ value|floatformat:'-3' }}
+          {% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
+        {% empty %}<tr class="sr-empty"><td colspan="{{ column_count }}">{% if form.errors %}请检查筛选条件{% else %}表中数据为空{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <footer class="sr-footer sd-footer"><div><span>显示第 {{ page.start_index }} 至 {{ page.end_index }} 项结果，共 {{ page.paginator.count }} 项</span>
+      <form method="get" aria-label="每页条数">{% for key, value in size_fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label for="sd-page-size">显示</label><select name="size" id="sd-page-size" onchange="this.form.submit()">{% for size in sizes %}<option value="{{ size }}"{% if page.paginator.per_page == size %} selected{% endif %}>{{ size }}</option>{% endfor %}</select> 项结果 <noscript><button type="submit">确定</button></noscript>
+      </form></div>
+      <nav aria-label="送货单分页"><a class="sd-print" href="?{{ params }}&amp;fmt=print" title="打印" aria-label="打印" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg></a>
+      {% if page.has_previous %}<a href="?{{ params }}&amp;page=1" aria-label="首页">«</a><a href="?{{ params }}&amp;page={{ page.previous_page_number }}" aria-label="上一页">‹</a>{% else %}<span aria-disabled="true">«</span><span aria-disabled="true">‹</span>{% endif %}
+      {% for n in pages %}{% if n == page.number %}<span aria-current="page">{{ n }}</span>{% elif n %}<a href="?{{ params }}&amp;page={{ n }}">{{ n }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}
+      {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}" aria-label="下一页">›</a><a href="?{{ params }}&amp;page={{ page.paginator.num_pages }}" aria-label="末页">»</a>{% else %}<span aria-disabled="true">›</span><span aria-disabled="true">»</span>{% endif %}</nav>
+    </footer>
+  </div>
+</section>
+{% endblock %}

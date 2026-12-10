@@ -1,0 +1,20 @@
+{% extends 'inventory/base.html' %}
+{% block title %}送货对账明细 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>送货对账明细{% if values.delivery_no %} · {{ values.delivery_no }}{% endif %}</h2>
+  <div class="jbr-toolbar">
+    <a class="btn btn-ghost" href="{{ back_url }}">返回送货单对账</a>
+    {% if original_url %}<a class="btn btn-ghost" href="{{ original_url }}">查看入库原单</a>{% endif %}
+    {% if purchase_url %}<a class="btn btn-ghost" href="{{ purchase_url }}">查看采购原单</a>{% endif %}
+    <a class="btn btn-ghost" href="{{ metadata_url }}">查看送货资料</a>
+    <a class="btn btn-ghost" href="{{ monthly_url }}">查看该供应商月度对账</a>
+  </div>
+  <dl class="jbr-fields">
+    <div><dt>来源</dt><dd>{{ source_label }}</dd></div><div><dt>供应商编码</dt><dd>{{ values.supplier_code }}</dd></div>
+    {% for key, label, value in fields %}<div><dt>{{ label }}</dt><dd>{% include 'inventory/procurement/supplier_reconcile_cell.html' %}</dd></div>{% endfor %}
+    <div><dt>含税单价</dt><dd>{% include 'inventory/procurement/supplier_reconcile_cell.html' with key='price' value=values.with_tax %}</dd></div>
+    <div><dt>实际送货时间</dt><dd>{{ values.ship_date }}</dd></div>
+  </dl>
+</section>
+{% endblock %}

@@ -1,0 +1,68 @@
+<script>
+(() => {
+  const workspace = document.querySelector('.po-workspace');
+  const dialog = document.getElementById('po-reply-dialog');
+  const form = document.getElementById('po-reply-form');
+  const lines = form.querySelector('.po-reply-lines');
+  const pageError = document.getElementById('po-action-error');
+  const replyError = document.getElementById('po-reply-error');
+  const selectAll = document.getElementById('po-select-all');
+  const picks = [...workspace.querySelectorAll('.po-row-pick')];
+  const retained = new Map();
+  let action, inputs = [], saving = false;
+  const error = (element, message) => { element.textContent = message; element.hidden = !message; };
+  const remember = () => inputs.forEach(item => retained.set(item.row.id, [item.date.value, item.reason.value]));
+  const sync = () => {
+    const selected = picks.filter(pick => pick.checked).length;
+    selectAll.checked = selected === picks.length && selected > 0;
+    selectAll.indeterminate = selected > 0 && selected < picks.length;
+    selectAll.disabled = picks.length === 0;
+  };
+  selectAll.addEventListener('change', () => { picks.forEach(pick => pick.checked = selectAll.checked); sync(); });
+  picks.forEach(pick => pick.addEventListener('change', sync));
+  sync();
+  workspace.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
+    const selected = picks.filter(pick => pick.checked).map(pick => pick.dataset);
+    action = button.dataset.mode;
+    if (!selected.length) return error(pageError, '请先勾选本页要操作的订单明细。');
+    if (action === 'first' && selected.some(row => row.confirmed)) return error(pageError, '首次回复仅适用于还没有确认交期的明细，请重新选择。');
+    if (action === 'change' && selected.some(row => !row.confirmed)) return error(pageError, '修改交期仅适用于已有确认交期的明细，请重新选择。');
+    error(pageError, ''); error(replyError, '');
+    document.getElementById('po-reply-title').textContent = action === 'draft' ? '保存交期草稿' : button.textContent;
+    lines.replaceChildren();
+    inputs = selected.map(row => {
+      const line = document.createElement('div'); line.className = 'po-reply-line';
+      const info = document.createElement('div'); info.textContent = `${row.order} · ${row.line}`;
+      const previous = document.createElement('small'); previous.textContent = `要求：${row.requested || '未填'}　已确认：${row.confirmed || '未确认'}`; info.append(previous);
+      const date = document.createElement('input'); date.type = 'date'; date.required = action !== 'draft';
+      const reason = document.createElement('input'); reason.maxLength = 240; reason.required = action === 'change';
+      [date.value, reason.value] = retained.get(row.id) || [row.date, row.reason];
+      const dateLabel = document.createElement('label'); dateLabel.textContent = '当前回复交期'; dateLabel.append(date);
+      const reasonLabel = document.createElement('label'); reasonLabel.textContent = '延期／变更原因'; reasonLabel.append(reason);
+      line.append(info, dateLabel, reasonLabel); lines.append(line);
+      return {row, date, reason};
+    });
+    dialog.showModal();
+  }));
+  document.getElementById('po-reply-cancel').addEventListener('click', () => { if (!saving) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  dialog.addEventListener('close', remember);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving) return;
+    saving = true;
+    const submit = form.querySelector('[type=submit]'); submit.disabled = true;
+    error(replyError, '');
+    const body = new FormData(form);
+    body.set('action', action);
+    body.set('rows', JSON.stringify(inputs.map(({row, date, reason}) => ({id: row.id, version: row.version, revision: row.revision, date: date.value, reason: reason.value}))));
+    try {
+      const response = await fetch(form.action, {method: 'POST', body, credentials: 'same-origin'});
+      const payload = await response.json();
+      if (response.ok && payload.ok) window.location.reload();
+      else error(replyError, payload.error || '未能保存，请核对权限。');
+    } catch (_) { error(replyError, '未能确认保存结果，请核对网络、登录状态或刷新后查看。'); }
+    finally { saving = false; submit.disabled = false; }
+  });
+})();
+</script>

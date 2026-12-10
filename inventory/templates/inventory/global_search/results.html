@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}
+{% block title %}全站搜索 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="jbr-search-page" aria-labelledby="search-title">
+  <h1 id="search-title">全站搜索{% if search_query %}：{{ search_query }}{% endif %}</h1>
+  {% if not search_query %}
+    <p class="empty">请输入搜索词。</p>
+  {% elif not entries and not records and not notices %}
+    <p class="empty">没有找到匹配的入口、业务记录或消息。</p>
+  {% else %}
+    {% if entries %}<section aria-labelledby="search-entries"><h2 id="search-entries">页面入口与新建表单</h2>
+      {% include 'inventory/global_search/result_links.html' with results=entries %}</section>{% endif %}
+    {% if notices %}<section aria-labelledby="search-messages"><h2 id="search-messages">通知与签核</h2>
+      {% include 'inventory/global_search/result_links.html' with results=notices %}</section>{% endif %}
+    {% if records %}<section aria-labelledby="search-records"><h2 id="search-records">业务记录</h2>
+      {% include 'inventory/global_search/result_links.html' with results=records %}</section>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

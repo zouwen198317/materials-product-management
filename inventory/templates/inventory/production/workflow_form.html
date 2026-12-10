@@ -1,0 +1,37 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  {% if retry %}<p>来源签核：<a href="{% url 'outbound_approval_detail' retry.pk %}">SQ-{{ retry.pk }}</a></p>{% endif %}
+  {% if create and not from_order %}
+  <form method="get" class="jbr-toolbar">
+    <label>正式客户订单 <select name="order" required>
+      <option value="">请选择</option>
+      {% for candidate in candidates %}<option value="{{ candidate.pk }}" {% if order.pk == candidate.pk %}selected{% endif %}>{{ candidate.order_no }} · {{ candidate.customer.name }}</option>{% endfor %}
+    </select></label>
+    <button class="btn btn-ghost">载入订单</button>
+    {% if not order %}<a class="btn btn-ghost" href="{{ back }}">返回排单列表</a>{% endif %}
+  </form>
+  {% endif %}
+  {% if order %}<p>{{ order.order_no }} · {{ order.customer.name }}</p>{% endif %}
+  {% if create %}{% include 'inventory/production/_order_stock.html' %}{% endif %}
+  {% if schedule %}<p>{{ schedule.order_no }} · {{ schedule.customer_order.customer.name }} · {{ schedule.product.name }} {{ schedule.product.material_specification }} · {{ schedule.quantity|floatformat:"-3" }} {{ schedule.product.unit }}</p>{% endif %}
+  {% if form.confirm or schedule_issue %}{% include 'inventory/production/_material_snapshot.html' %}{% endif %}
+  {% if form.confirm and schedule.material_issue_id %}<p>原料已过账：<a href="{% url 'issue_detail' schedule.material_issue_id %}">{{ schedule.material_issue.order_no }}</a></p>{% endif %}
+  {% if create and order and not items %}<p>该订单没有可排产的产品。</p>{% endif %}
+  {% if not create or order and items or form.errors %}
+  <form method="post">
+    {% csrf_token %}
+    {% if create and not from_order %}<input type="hidden" name="order" value="{{ order.pk }}">{% endif %}
+    {% if create %}<div class="field"><label for="production-product">排产产品</label><select id="production-product" name="product"{% if not from_order %} required{% endif %}>
+      <option value="">{% if from_order %}全部未排产产品{% else %}请选择{% endif %}</option>
+      {% if unavailable_product %}<option value="{{ selected_product }}" selected>原选产品已不可排产</option>{% endif %}
+      {% for item,qty in items %}<option value="{{ item.pk }}" {% if item.pk|stringformat:'s' == selected_product %}selected{% endif %}>{{ item.code }} · {{ item.name }} · {{ qty|floatformat:"-3" }} {{ item.unit }}</option>{% endfor %}
+    </select></div>{% endif %}
+    {% include 'inventory/tables/fields.html' %}
+    <div class="jbr-toolbar"><button class="btn btn-primary" type="submit">{% if create %}确认排产{% elif form.confirm %}确认入库{% elif schedule_issue %}提交领料签核{% else %}{{ title }}{% endif %}</button><a class="btn btn-ghost" href="{{ back }}">返回</a></div>
+  </form>
+  {% elif from_order or order %}<div class="jbr-toolbar"><a class="btn btn-ghost" href="{{ back }}">返回</a></div>{% endif %}
+</section>
+{% endblock %}

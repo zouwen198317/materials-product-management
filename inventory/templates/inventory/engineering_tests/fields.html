@@ -1,0 +1,8 @@
+{% for field in form.hidden_fields %}{{ field }}{% for error in field.errors %}<p class="msg error" role="alert">{{ error }}</p>{% endfor %}{% endfor %}
+{% for error in form.non_field_errors %}<p class="msg error" role="alert">{{ error }}</p>{% endfor %}
+<div class="jbr-fields">
+{% for field in form.visible_fields %}<div class="field{% if field.name == 'requirements' or field.name == 'result_note' %} jbr-wide{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}
+  {% for error in field.errors %}<small class="low" role="alert">{{ error }}</small>{% endfor %}
+</div>{% endfor %}
+</div>

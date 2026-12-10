@@ -1,0 +1,67 @@
+{% extends 'inventory/base.html' %}
+{% load jbr_money %}
+{% block title %}采购单 {{ order.order_no }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>物料采购单 {{ order.order_no }}{% if not contract_print_enabled %} <span style="float:right" class="no-print">{% include 'inventory/_print_button.html' %}</span>{% endif %}</h2>
+  <p><strong>供应商：</strong><a href="{% url 'supplier_detail' order.supplier_id %}">{{ order.supplier }}</a>　<strong>采购日期：</strong>{{ order.order_date }}　<strong>经办人：</strong>{{ order.operator_name }}</p>
+  <p>预计到货：{{ order.expected_date|default:'—' }}　付款到期：{{ order.due_date|default:'—' }}　付款条件：{{ order.terms|default:'—' }}</p>
+  {% if order.customer_order_id %}<p>来源客户订单：<a href="{% url 'customer_order_detail' order.customer_order_id %}">{{ order.customer_order.order_no }}</a></p>{% endif %}
+  {% if order.issue_request_id %}<p>来源领料需求：{% if can_write %}<a href="{% url 'issue_purchase_detail' order.issue_request_id %}">{{ order.issue_request.number }}</a>{% else %}{{ order.issue_request.number }}{% endif %}</p>{% endif %}
+  <p><span class="badge adjust">{{ order.get_status_display }}</span>　{{ s.receipt }}　{{ s.payment }}　{{ s.invoice }}{% if order.note %}　{{ order.note }}{% endif %}</p>
+  {% include 'inventory/purchases/_totals.html' with values=summary %}
+  <div class="btn-group no-print">
+    <a class="btn btn-ghost" href="{% url 'purchase_list' %}">采购单列表</a><a class="btn btn-primary" href="?format=xlsx">导出采购单（合同样式）</a>
+    {% if contract_print_enabled %}<a class="btn btn-primary" href="?format=print" target="_blank" rel="noopener">打印采购单</a>{% endif %}
+    {% include 'accounts/internal/linked_notice_button.html' with source_kind='purchase' source_id=order.pk %}
+    {% if can_write and editable %}<a class="btn btn-ghost" href="{% url 'purchase_edit' order.pk %}">编辑采购单</a>{% endif %}
+    {% if approve and s.deletable %}<a class="btn btn-ghost" href="{% url 'purchase_delete' order.pk %}">删除采购单</a>{% endif %}
+    {% if order.status == 'approved' %}
+      {% if can_write %}{% if s.can_receive %}<a class="btn btn-primary" href="{% url 'purchase_move' order.pk 'receive' %}">申请入库</a>{% endif %}<a class="btn btn-ghost" href="{% url 'purchase_move' order.pk 'out' %}">出库</a>{% endif %}
+      {% if can_finance %}<a class="btn btn-ghost" href="{% url 'purchase_financial' order.pk 'payment' %}">登记付款</a>{% if order.invoice_required %}<a class="btn btn-ghost" href="{% url 'purchase_financial' order.pk 'invoice' %}">登记发票</a>{% endif %}{% endif %}
+    {% endif %}
+  </div>
+  <div class="btn-group no-print" style="margin:12px 0">
+    {% if can_write and editable %}<form method="post" action="{% url 'purchase_decide' order.pk 'submit' %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ order.revision }}">{{ submit_form.approver.label_tag }} {{ submit_form.approver }} <button class="btn btn-primary">提交签字</button></form>{% endif %}
+    {% if can_sign and order.status == 'pending' %}<form method="post" action="{% url 'purchase_decide' order.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ order.revision }}"><input name="note" maxlength="200" aria-label="签核意见" placeholder="签核意见（选填）"><button class="btn btn-primary">签字通过</button></form>{% endif %}
+    {% if approve and order.status != 'cancelled' %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ order.revision }}"><input name="note" maxlength="200" placeholder="退回 / 取消原因" required>
+      {% if order.status == 'pending' and can_sign or order.status == 'approved' %}<button class="btn btn-ghost" formaction="{% url 'purchase_decide' order.pk 'return' %}">退回</button>{% endif %}
+      <button class="btn btn-ghost" formaction="{% url 'purchase_decide' order.pk 'cancel' %}">取消采购</button></form>{% endif %}
+  </div>
+  <h3>采购物料</h3>{% include 'inventory/purchases/_lines.html' %}
+  <p>签字：________________　日期：________________</p>
+  <h3>审批记录</h3>
+  {% if order.status == 'pending' and order.approver_id %}<p>待签核人：{{ order.approver }}</p>{% endif %}
+  {% for d in decisions %}<p>{{ d.created_at|date:'Y-m-d H:i' }} · {{ d.actor }} · {{ d.get_status_display }}{% if d.approver_id %} · 指定签核人：{{ d.approver }}{% endif %}{% if d.note %} · {{ d.note }}{% endif %}</p>{% empty %}<p>尚无签字历史</p>{% endfor %}
+
+  <h3>入库、出库与直发记录</h3>
+  <table><thead><tr><th>日期 / 状态</th><th>业务</th><th>物料名称</th><th>物料规格</th><th>数量</th><th>关联单据</th><th>客户 / 签收</th>{% if can_sales %}<th>客户应收 / 已收 / 未收</th>{% endif %}<th>备注</th><th class="no-print">操作</th></tr></thead><tbody>
+  {% for move in s.movements %}<tr id="purchase-move-{{ move.pk }}">
+    <td data-label="日期 / 状态">{{ move.event_date }}<br>{% if move.approver_id and move.state == 'pending' %}<strong class="internal-red">待签核</strong>{% else %}{{ move.get_state_display }}{% endif %}{% if move.approver_id %}<br>签核人：{{ move.approver }}{% endif %}</td><td data-label="业务">{{ move.get_kind_display }}</td>
+    <td data-label="物料名称">{{ move.purchase_line.item.name }}</td><td data-label="物料规格">{{ move.purchase_line.spec|default:move.purchase_line.item.material_specification|default:"—" }}</td><td data-label="数量">{{ move.quantity }} {{ move.purchase_line.unit }}{% if move.kind == 'receive' and move.state == 'posted' %}<br>批次可用 {{ move.stock_left }}{% endif %}</td>
+    <td data-label="单据">{% if move.inbound_id %}<a href="{% url 'inbound_detail' move.inbound_id %}">{{ move.document_no }}</a>{% elif move.outbound_id %}{% if move.kind == 'internal' %}<a href="{% url 'issue_detail' move.outbound_id %}">{{ move.document_no }}</a>{% elif can_sales %}<a href="{% url 'delivery_detail' move.outbound_id %}">{{ move.document_no }}</a>{% else %}{{ move.document_no }}{% endif %}{% else %}{{ move.document_no|default:'—' }}{% endif %}{% if move.batch %}<br>来源 {{ move.batch.document_no }}{% endif %}{% if move.source_reference %}<br>{{ move.source_reference }}{% endif %}</td>
+    <td data-label="客户 / 签收">{{ move.customer|default:'—' }}{% if move.customer_order_id %}<br>{{ move.customer_order.order_no }}{% endif %}{% if move.signed_at %}<br>{{ move.signed_by }} · {{ move.signed_at|date:'Y-m-d H:i' }}{% endif %}{% if move.outbound_id and move.kind != 'internal' %}<br>{{ move.outbound.payment_status_label }}{% endif %}</td>
+    {% if can_sales %}<td data-label="客户应收 / 已收 / 未收">{% if move.outbound_id and move.kind != 'internal' %}{{ move.outbound.total_amount|cny }} / {{ move.outbound.received_amount|cny }} / {{ move.outbound.unpaid_amount|cny }}{% else %}—{% endif %}</td>{% endif %}
+    <td data-label="备注">{{ move.note }}{% if move.warehouse %} {{ move.warehouse }}{% endif %}{% if move.void_reason %} · {{ move.void_reason }}{% elif move.approval_note %} · 签核意见：{{ move.approval_note }}{% endif %}</td>
+    <td data-label="操作" class="no-print">
+    {% if move.can_confirm %}<a href="{% url 'purchase_ship_confirm' move.pk %}">{% if move.approver_id %}办理签核{% else %}确认发货{% endif %}</a>{% endif %}
+    {% if move.can_retry %}<a href="{% url 'purchase_move_retry' move.pk %}">带原单重提</a>{% endif %}
+    {% if move.state != 'void' and move.can_withdraw %}<form method="post" action="{% url 'purchase_move_void' move.pk %}">{% csrf_token %}<input name="note" aria-label="撤回或冲销原因" placeholder="原因" required maxlength="200"><button class="link danger">{% if move.state == 'pending' %}撤回{% else %}冲销{% endif %}</button></form>{% endif %}
+    </td>
+  </tr>{% empty %}<tr><td colspan="{% if can_sales %}10{% else %}9{% endif %}">暂无履约记录</td></tr>{% endfor %}</tbody></table>
+
+  <h3>供应商付款记录</h3>
+  <table><thead><tr><th>日期</th><th>金额</th><th>方式</th><th>备注</th>{% if can_finance %}<th class="no-print">更正</th>{% endif %}</tr></thead><tbody>
+  {% for entry in order.payments.all %}<tr><td data-label="日期">{{ entry.pay_date }}</td><td data-label="金额">{{ entry.amount|cny }}</td><td data-label="方式">{{ entry.method }}</td><td data-label="备注">{{ entry.note }}</td>{% if can_finance %}<td class="no-print" data-label="更正">{% url 'purchase_financial_correct' order.pk 'payment' entry.pk as correction %}{% include 'inventory/purchases/_correct.html' %}</td>{% endif %}</tr>{% empty %}<tr><td colspan="5">暂无付款</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>供应商发票记录</h3>
+  <table><thead><tr><th>编号</th><th>日期</th><th>金额 / 税额</th><th>归属</th><th>备注</th>{% if can_finance %}<th class="no-print">更正</th>{% endif %}</tr></thead><tbody>
+  {% for entry in order.invoices.all %}<tr><td data-label="编号">{{ entry.invoice_no }}</td><td data-label="日期">{{ entry.invoice_date }}</td><td data-label="金额 / 税额">{{ entry.amount|cny }} / {{ entry.tax_amount|cny }}</td><td data-label="归属">{{ entry.inbound_order|default:'整张采购单' }}</td><td data-label="备注">{{ entry.note }}</td>{% if can_finance %}<td class="no-print" data-label="更正">{% url 'purchase_financial_correct' order.pk 'invoice' entry.pk as correction %}{% include 'inventory/purchases/_correct.html' %}</td>{% endif %}</tr>{% empty %}<tr><td colspan="8">暂无发票</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>采购和履约凭证</h3>
+  <ul>{% for file in evidence %}<li><a href="{% url 'purchase_attachment_download' file.pk %}">{{ file.original_name }}</a>{% if file.movement %} · {{ file.movement.get_kind_display }} {{ file.movement.document_no }}{% endif %}</li>{% empty %}<li>暂无附件</li>{% endfor %}</ul>
+  {% if can_write or can_finance %}<form class="no-print" method="post" enctype="multipart/form-data" action="{% url 'purchase_attachment' order.pk %}">{% csrf_token %}
+    <select name="movement" aria-label="凭证所属"><option value="">采购单凭证</option>{% for move in evidence_moves %}<option value="{{ move.pk }}">{{ move.get_kind_display }} {{ move.document_no }} · {{ move.purchase_line.item }}</option>{% endfor %}</select>
+    <input name="file" type="file" aria-label="凭证附件" required><button class="btn btn-ghost">上传凭证</button></form>{% endif %}
+</section>
+{% endblock %}

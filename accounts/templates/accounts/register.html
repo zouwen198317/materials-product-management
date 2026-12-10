@@ -1,0 +1,19 @@
+{% extends "accounts/login.html" %}
+{% block auth_title %}注册{% endblock %}
+{% block auth_content %}
+  <h2>注册新账号</h2>
+  <p class="sub">管理员审核通过后才能登录。</p>
+  <form method="post">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="msg error" role="alert">{{ error }}</div>{% endfor %}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="err" role="alert">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="btn">提交注册申请</button>
+  </form>
+  <div class="links"><a href="{% url 'accounts_login' %}">返回登录</a></div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  {% if printing %}{% include 'inventory/_print_button.html' %}{% else %}
+    <form method="get" class="jbr-toolbar">
+      <label>关键词 <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="单号、名称、型号、批次或供应商"></label>
+      <label>状态 <select name="status"><option value="">全部</option>
+        {% for value,label in status_choices %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <button class="btn btn-primary" type="submit">查询</button>
+      <a class="btn btn-ghost" href="{{ request.path }}">清除筛选</a>
+      <a class="btn btn-ghost" href="?{{ page_query }}&amp;format=xlsx">导出 Excel</a>
+      <a class="btn btn-ghost" target="_blank" rel="noopener" href="?{{ page_query }}&amp;format=print">打印</a>
+    </form>
+    {% if form %}<details class="no-print"{% if form_open %} open{% endif %}>
+      <summary class="btn btn-primary">＋新建申请</summary>
+      <form method="post" action="{{ request.path }}">{% csrf_token %}
+        {% include 'inventory/engineering_tests/fields.html' %}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">提交工程部</button></div>
+      </form>
+    </details>{% endif %}
+  {% endif %}
+  <table class="jbr-responsive-table">
+    <thead><tr><th>单号</th><th>送检名称</th><th>送检规格</th><th>批次 / 供应商</th><th>申请部门 / 人员</th><th>申请 / 期望日期</th><th>状态 / 结论</th>{% if not printing %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>{% for doc in rows %}<tr>
+      <td data-label="单号">{{ doc.number }}</td>
+      <td data-label="送检名称">{{ doc.item_code }} · {{ doc.item_name }}</td><td data-label="送检规格">{{ doc.material_specification|default:"—" }}</td>
+      <td data-label="批次 / 供应商">{{ doc.batch|default:'—' }}{% if doc.supplier %}<br>{{ doc.supplier.name }}{% endif %}</td>
+      <td data-label="申请部门 / 人员">{{ doc.get_department_display }} · {{ doc.applicant_name }}</td>
+      <td data-label="申请 / 期望日期">{{ doc.submitted_at|date:'Y-m-d' }} / {{ doc.due_date|date:'Y-m-d'|default:'—' }}</td>
+      <td data-label="状态 / 结论">{{ doc.get_status_display }}{% if doc.result %} · {{ doc.get_result_display }}{% endif %}</td>
+      {% if not printing %}<td data-label="操作"><a class="btn btn-ghost btn-sm" href="{% url 'engineering_test_detail' doc.pk %}">查看</a>
+        {% if doc.report %}<a class="btn btn-ghost btn-sm" href="{% url 'engineering_test_report' doc.pk %}">下载{{ doc.report_label }}</a>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="{% if printing %}7{% else %}8{% endif %}">没有符合条件的送检申请</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if page %}{% include 'inventory/production/_workflow_pager.html' %}{% endif %}
+</section>
+{% endblock %}

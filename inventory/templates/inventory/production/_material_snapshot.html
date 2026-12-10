@@ -1,0 +1,13 @@
+{% load jbr_money %}
+<h3>原材料明细</h3>
+<div class="jbr-scroll"><table class="jbr-responsive-table">
+<thead><tr><th>原料编码 / 名称</th><th>原料规格</th><th>单件用量</th><th>本批用量</th>
+{% if materials.0.available != None %}<th>当前结存 / 缺料</th>{% endif %}
+{% if show_cost %}<th>材料单价</th><th>材料金额</th><th>来源 / 日期</th>{% endif %}</tr></thead><tbody>
+{% for row in materials %}
+<tr><td data-label="原料编码 / 名称">{{ row.code }} · {{ row.name }}</td><td data-label="原料规格">{{ row.specification|default:"—" }}</td>
+<td data-label="单件用量">{{ row.per_unit|floatformat:"-3" }} {{ row.unit }}</td><td data-label="本批用量">{{ row.quantity|floatformat:"-3" }} {{ row.unit }}</td>
+{% if materials.0.available != None %}<td data-label="当前结存 / 缺料">{{ row.available|floatformat:"-3" }} {{ row.unit }}{% if row.short %} · 缺 {{ row.short|floatformat:"-3" }}{% endif %}</td>{% endif %}
+{% if show_cost %}<td data-label="材料单价">{{ row.estimated_price|cny }}</td><td data-label="材料金额">{{ row.amount|cny }}</td><td data-label="来源 / 日期">{{ row.price_source|default:"—" }} {{ row.price_date|date:"Y-m-d" }}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="8">无自供原料</td></tr>{% endfor %}
+</tbody></table></div>

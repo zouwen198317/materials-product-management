@@ -1,0 +1,233 @@
+{% extends "inventory/base.html" %}
+{% block title %}项目看板 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<style>
+  .board { display:flex; gap:16px; overflow-x:auto; padding-bottom:12px; align-items:flex-start; }
+  .board-col {
+    flex:1 1 240px; min-width:240px; background:#f3f4f6; border-radius:10px;
+    padding:12px; display:flex; flex-direction:column; min-height:200px;
+  }
+  .board-col.drag-over { background:#dbeafe; outline:2px dashed #2563eb; }
+  .board-col h3 {
+    font-size:13px; font-weight:600; color:#374151; margin-bottom:10px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .board-col h3 .cnt {
+    background:#e5e7eb; color:#4b5563; border-radius:10px; padding:1px 8px; font-size:12px;
+  }
+  .board-col.st-todo h3 .bar { background:#9ca3af; }
+  .board-col.st-active h3 .bar { background:#2563eb; }
+  .board-col.st-abnormal h3 .bar { background:#dc2626; }
+  .board-col.st-paused h3 .bar { background:#f59e0b; }
+  .board-col.st-done h3 .bar { background:#059669; }
+  .board-card {
+    background:#fff; border-radius:8px; padding:12px; margin-bottom:10px;
+    box-shadow:0 1px 3px rgba(0,0,0,.1); cursor:grab;
+    border-left:4px solid #d1d5db; transition:.15s;
+  }
+  .board-card:hover { box-shadow:0 4px 12px rgba(0,0,0,.15); transform:translateY(-1px); }
+  .board-card.dragging { opacity:.45; transform:rotate(2deg); }
+  .board-card .title { font-size:14px; font-weight:600; color:#111827; margin-bottom:6px; }
+  .board-card .title a { color:#111827; text-decoration:none; }
+  .board-card .title a:hover { color:#2563eb; }
+  .board-card .meta { font-size:12px; color:#6b7280; line-height:1.7; }
+  .board-card .prog { height:5px; background:#e5e7eb; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .board-card .prog span { display:block; height:5px; background:#2563eb; border-radius:3px; }
+  .board-card .progress-label { font-size:11px; color:#9ca3af; margin-top:3px; }
+  .col-empty { color:#9ca3af; font-size:12px; text-align:center; padding:20px 0; }
+  .badge.kind-project { background:#dbeafe; color:#1e40af; }
+  .badge.kind-software { background:#ede9fe; color:#5b21b6; }
+  .badge.kind-equipment { background:#d1fae5; color:#065f46; }
+  .badge.kind-product { background:#fce7f3; color:#9d174d; }
+  .badge.kind-research { background:#fef3c7; color:#92400e; }
+  .badge.kind-other { background:#f3f4f6; color:#4b5563; }
+</style>
+
+<div class="card">
+  <h2>项目看板
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      {% if can_move %}拖动卡片可以改状态{% else %}（你没有改状态的权限，只能查看）{% endif %}
+    </span>
+  </h2>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>档案类型</label>
+      <select name="kind">
+        <option value="">全部类型</option>
+        {% for k, label in kind_options %}
+          <option value="{{ k }}" {% if selected_kind == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="编号 / 名称">
+    </div>
+    <div class="field">
+      <label>显示归档</label>
+      <select name="archived">
+        <option value="">不显示</option>
+        <option value="1" {% if show_archived %}selected{% endif %}>显示</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'project_board' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="{% url 'project_gantt' %}" class="btn btn-ghost btn-sm">看甘特图</a>
+      {% if user.can_manage_projects %}
+        <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm">+ 新建档案</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <p style="font-size:13px;color:#6b7280;margin-bottom:14px">
+    共 {{ total }} 个档案{% if show_archived %}（含归档）{% endif %}
+  </p>
+
+  {% csrf_token %}
+  <div class="board" id="board">
+    {% for col in columns %}
+    <div class="board-col st-{{ col.status }}" data-status="{{ col.status }}">
+      <h3>
+        <span><span class="bar" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px"></span>{{ col.label }}</span>
+        <span class="cnt">{{ col.count }}</span>
+      </h3>
+      {% for c in col.cards %}
+      <div class="board-card" data-pk="{{ c.project.pk }}" draggable="{{ can_move|yesno:'true,false' }}">
+        <div class="title">
+          <a href="{% url 'project_detail' c.project.pk %}">{{ c.project.name }}</a>
+        </div>
+        <div style="margin-bottom:6px">
+          <span class="badge kind-{{ c.project.kind }}">{{ c.project.get_kind_display }}</span>
+          <span style="font-size:11px;color:#9ca3af">{{ c.project.code }}</span>
+        </div>
+        <div class="meta">
+          {% if c.project.customer %}客户：{{ c.project.customer.name }}<br>{% endif %}
+          负责人：{{ c.manager_name }}<br>
+          {% if c.project.start_date %}
+            工期：{{ c.project.start_date|date:"m-d" }}
+            {% if c.project.end_date %}~ {{ c.project.end_date|date:"m-d" }}{% endif %}
+            {% if c.project.is_milestone %}<span class="badge adjust" style="font-size:10px">里程碑</span>{% endif %}
+          {% else %}
+            <span style="color:#dc2626">未填工期</span>
+          {% endif %}
+        </div>
+        {% if c.show_amount and c.unpaid is not None %}
+          <div class="meta" style="margin-top:4px">
+            还欠 <span class="out">¥{{ c.unpaid }}</span>
+          </div>
+        {% endif %}
+        <div class="prog"><span style="width:{{ c.project.progress }}%"></span></div>
+        <div class="progress-label">{{ c.project.progress }}% 完成</div>
+      </div>
+      {% empty %}
+      <div class="col-empty">暂无</div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if show_archived and archived %}
+  <h3 style="font-size:14px;color:#6b7280;margin:20px 0 10px">已归档（{{ archived|length }}）</h3>
+  <div class="board">
+    {% for c in archived %}
+    <div class="board-card" style="min-width:240px;border-left-color:#9ca3af;opacity:.8">
+      <div class="title"><a href="{% url 'project_detail' c.project.pk %}">{{ c.project.name }}</a></div>
+      <div style="font-size:11px;color:#9ca3af">{{ c.project.code }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if can_move %}
+<script>
+(function () {
+  var board = document.getElementById('board');
+  var token = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var dragEl = null;
+
+  board.addEventListener('dragstart', function (e) {
+    var card = e.target.closest('.board-card');
+    if (!card) return;
+    dragEl = card;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', card.dataset.pk); } catch (err) {}
+  });
+
+  board.addEventListener('dragend', function (e) {
+    if (dragEl) dragEl.classList.remove('dragging');
+    document.querySelectorAll('.board-col').forEach(function (c) {
+      c.classList.remove('drag-over');
+    });
+    dragEl = null;
+  });
+
+  board.addEventListener('dragover', function (e) {
+    var col = e.target.closest('.board-col');
+    if (!col || !dragEl) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.board-col').forEach(function (c) {
+      if (c !== col) c.classList.remove('drag-over');
+    });
+    col.classList.add('drag-over');
+  });
+
+  board.addEventListener('drop', function (e) {
+    var col = e.target.closest('.board-col');
+    if (!col || !dragEl) return;
+    e.preventDefault();
+    var pk = dragEl.dataset.pk;
+    var status = col.dataset.status;
+
+    fetch('/projects/' + pk + '/status/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': token,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: 'status=' + encodeURIComponent(status)
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (!data.ok) { alert(data.error || '修改失败'); return; }
+      var body = col.querySelector('.col-empty');
+      if (body) body.remove();
+      dragEl.parentNode.removeChild(dragEl);
+      col.appendChild(dragEl);
+      updateCounts();
+      flash(data.message);
+    }).catch(function () { alert('网络错误，状态未保存'); });
+  });
+
+  function updateCounts() {
+    document.querySelectorAll('.board-col').forEach(function (col) {
+      var n = col.querySelectorAll('.board-card').length;
+      var cnt = col.querySelector('.cnt');
+      if (cnt) cnt.textContent = n;
+      var empty = col.querySelector('.col-empty');
+      if (n > 0 && empty) empty.remove();
+      if (n === 0 && !empty) {
+        var d = document.createElement('div');
+        d.className = 'col-empty';
+        d.textContent = '暂无';
+        col.appendChild(d);
+      }
+    });
+  }
+
+  function flash(msg) {
+    var wrap = document.querySelector('.wrap');
+    if (!wrap) return;
+    var d = document.createElement('div');
+    d.className = 'messages';
+    d.innerHTML = '<div class="msg success">' + msg + '</div>';
+    wrap.insertBefore(d, wrap.firstChild);
+    setTimeout(function () { d.remove(); }, 3000);
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

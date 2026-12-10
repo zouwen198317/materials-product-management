@@ -1,0 +1,33 @@
+{% extends 'inventory/base.html' %}
+{% block title %}生产排单 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>生产排单</h2>
+  <form method="get" class="jbr-toolbar">
+    <label>搜索 <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="订单、客户、产品、外协单位"></label>
+    <label>生产状态 <select name="status">
+      <option value="open" {% if status == 'open' %}selected{% endif %}>未完成入库</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>全部状态</option>
+      {% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button class="btn btn-ghost" type="submit">查询</button>
+  </form>
+  <div class="jbr-toolbar">
+    {% if can_manage %}<a class="btn btn-primary" href="{% url 'production_schedule_create' %}">＋新建排单</a>{% endif %}
+    {% include 'inventory/_print_button.html' %}
+  </div>
+  <div class="jbr-scroll"><table class="jbr-responsive-table">
+    <thead><tr><th>排单号</th><th>客户 / 订单</th><th>产品名称</th><th>产品规格</th><th>排产数量</th><th>完工期限</th><th>交货日期</th><th>生产状态</th><th>生产负责人</th><th>外协</th></tr></thead>
+    <tbody>{% for row in page %}<tr>
+    <td data-label="排单号"><a href="{% url 'production_schedule_detail' row.pk %}">{{ row.order_no }}</a></td>
+    <td data-label="客户 / 订单">{{ row.customer_order.customer.name }}<br>{{ row.customer_order.order_no }}</td>
+    <td data-label="产品名称">{{ row.product.name }}</td><td data-label="产品规格">{{ row.product.material_specification|default:"—" }}</td>
+    <td data-label="排产数量">{{ row.quantity|floatformat:"-3" }} {{ row.product.unit }}</td>
+    <td data-label="完工期限">{{ row.due_date|date:"Y-m-d" }}{% if row.due_date < today %}{% if row.status == 'running' or row.status == 'pending' %}<br><strong>已超期</strong>{% endif %}{% endif %}</td>
+    <td data-label="交货日期">{{ row.delivery_date|date:"Y-m-d" }}</td><td data-label="生产状态">{{ row.get_status_display }}</td>
+    <td data-label="生产负责人">{{ row.production_owner|default:"待分配" }}</td><td data-label="外协">{{ row.contractor|default:"无" }}</td>
+    </tr>{% empty %}<tr><td colspan="10">没有符合条件的生产排单</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include 'inventory/production/_workflow_pager.html' %}
+</section>
+{% endblock %}

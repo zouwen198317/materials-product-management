@@ -1,0 +1,49 @@
+{% extends 'inventory/base.html' %}
+{% block title %}供应商退货 {{ record.reference }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>供应商退货 · {{ record.reference }}</h2>
+  <div class="jbr-toolbar"><a class="btn btn-ghost" href="{{ url }}">返回退货单</a>{% if can_edit %}<a class="btn btn-primary" href="?edit=1">编辑</a>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'inbound_detail' record.receipt_line.order_id %}">原入库单 {{ record.receipt_line.order.order_no }}</a>{% if purchase_id %}<a class="btn btn-ghost" href="{% url 'purchase_detail' purchase_id %}">关联采购单与结算</a>{% endif %}
+  </div>
+  <dl class="jbr-fields">{% for label, value in values %}<div><dt><strong>{{ label }}</strong></dt><dd>{{ value|default_if_none:'—' }}</dd></div>{% endfor %}
+  <div><dt><strong>原料</strong></dt><dd>{{ record.receipt_line.item }} {{ record.receipt_line.item.unit }}</dd></div>
+  <div><dt><strong>申请人</strong></dt><dd>{{ record.applicant|default_if_none:'—' }}</dd></div>
+  <div><dt><strong>退货原因</strong></dt><dd>{{ record.reason }}</dd></div>
+  <div><dt><strong>审核意见</strong></dt><dd>{{ record.review_note|default:'—' }}</dd></div>
+  <div><dt><strong>物流／结算备注</strong></dt><dd>{{ record.note|default:'—' }}</dd></div></dl>
+  {% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+  {% if actions %}<form method="post" class="jbr-toolbar">
+    {% csrf_token %}<input type="hidden" name="revision" value="{{ record.revision }}">
+    <label for="sr-action">操作</label><select name="action" id="sr-action" required><option value="">请选择</option>{% for key, label in actions.items %}<option value="{{ key }}"{% if entered.action == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    {% if 'dispatch' in actions %}<label for="sr-actual">本次实退</label><input type="number" name="quantity" id="sr-actual" min="0.001" step="0.001" value="{{ entered.quantity }}">{% endif %}
+    <label for="sr-note">意见／凭据</label><input type="text" name="note" id="sr-note" maxlength="240" value="{{ entered.note }}">
+    <button class="btn btn-primary" type="submit" onclick="if(this.form.elements.namedItem('action').value==='delete')return confirm('确认永久删除这张未提交草稿？');">确认办理</button>
+  </form>{% endif %}
+</section>
+<section class="card"><h2>退货凭据</h2>
+  {% if can_upload %}<form method="post" enctype="multipart/form-data" class="jbr-toolbar" id="sr-upload" action="{% url 'table_attachments' 'supplier-returns' record.pk %}">{% csrf_token %}<label for="sr-file">文件</label><input type="file" name="attachment" id="sr-file" required><button type="submit" class="btn btn-primary">上传</button><span role="alert" id="sr-upload-error"></span></form>{% endif %}
+  <ul>{% for file in files %}<li><a href="{% url 'table_attachment_download' file.pk %}">{{ file.original_name }}</a></li>{% empty %}<li>暂无凭据</li>{% endfor %}</ul>
+</section>
+<section class="card"><h2>办理记录</h2><table class="jbr-responsive-table"><thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>意见／凭据</th></tr></thead><tbody>
+{% for event in history %}<tr><td data-label="时间">{{ event.created_at|date:'Y-m-d H:i' }}</td><td data-label="操作人">{{ event.actor }}</td><td data-label="操作">{{ event.action }}</td><td data-label="意见／凭据">{{ event.details.note|default:'—' }}</td></tr>{% empty %}<tr><td colspan="4">暂无记录</td></tr>{% endfor %}
+</tbody></table></section>
+{% if can_upload %}<script>
+const returnUpload = document.getElementById('sr-upload');
+returnUpload.addEventListener('submit', async event => {
+  event.preventDefault();
+  const error = document.getElementById('sr-upload-error');
+  const button = returnUpload.querySelector('button');
+  button.disabled = true;
+  error.textContent = '';
+  try {
+    const result = await fetch(returnUpload.action, {method:'POST', body:new FormData(returnUpload)});
+    if (!result.ok || !(await result.json()).ok) throw new Error();
+    location.reload();
+  } catch (_) {
+    error.textContent = '上传失败，请检查文件大小与权限后重试。';
+    button.disabled = false;
+  }
+});
+</script>{% endif %}
+{% endblock %}

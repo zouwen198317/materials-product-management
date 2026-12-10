@@ -1,0 +1,57 @@
+{% extends 'inventory/base.html' %}
+{% block title %}送货单对账 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/procurement/return_styles.html' %}
+{% include 'inventory/procurement/supplier_reconcile_styles.html' %}
+<section class="sr-workspace rc-workspace" aria-labelledby="rc-title">
+  <header class="sr-heading"><div><h1 id="rc-title">对账单</h1><span>送货单对账</span></div>
+    <div class="rc-tools"><a class="sr-primary" id="rc-print" href="?{{ params }}&amp;fmt=print&amp;autoprint=1" target="_blank" rel="noopener">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3h12v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>打印单据</a>
+      <label class="sr-visually-hidden" for="rc-printer">请选择打印机</label><select id="rc-printer"><option value="" disabled selected>请选择打印机</option><option value="system">系统打印对话框</option></select>
+    </div>
+  </header>
+  <div class="sr-panel rc-panel">
+    <form class="rc-filters" method="get" aria-label="筛选送货单对账">
+      <input type="hidden" name="size" value="{{ page.paginator.per_page }}">
+      <div><label for="{{ form.code.id_for_label }}">物料编码:</label>{{ form.code }}</div>
+      <div><label for="{{ form.supplier_code.id_for_label }}">供应商编码:</label>{{ form.supplier_code }}</div>
+      <div class="rc-date"><label for="{{ form.dates.id_for_label }}">日期:</label>{{ form.dates }}</div>
+      <button class="sr-primary" type="submit">查询</button>
+    </form>
+    {% if form.errors %}<ul class="rc-errors" role="alert">{% for field in form %}{% for error in field.errors %}<li>{{ field.label }}：{{ error }}</li>{% endfor %}{% endfor %}</ul>{% endif %}
+    <div class="sr-grid rc-grid" role="region" tabindex="0" aria-label="送货对账明细">
+      <table class="sr-table rc-table">
+        <colgroup><col style="width:2.25%">{% for key, label, width in columns %}<col style="width:{{ width }}%">{% endfor %}</colgroup>
+        <thead><tr><th scope="col"><span class="sr-visually-hidden">序号</span></th>{% for key, label, width in columns %}<th scope="col"{% if key == 'amount' %} title="送货数量 × 单价，人民币"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for url, cells in rows %}
+          <tr data-row-link><td class="rc-number" data-label="序号"><a href="{{ url }}" aria-label="查看第 {{ page.start_index|add:forloop.counter0 }} 条送货对账明细">{{ page.start_index|add:forloop.counter0 }}</a></td>
+          {% for key, label, value in cells %}<td class="rc-{{ key }}" data-label="{{ label }}">{% include 'inventory/procurement/supplier_reconcile_cell.html' %}</td>{% endfor %}</tr>
+        {% empty %}<tr class="sr-empty"><td colspan="{{ column_count }}">{% if form.errors %}请检查筛选条件{% else %}表中数据为空{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <footer class="sr-footer rc-footer"><div><span>显示第 {{ page.start_index }} 至 {{ page.end_index }} 项结果，共 {{ page.paginator.count }} 项</span>
+      <form method="get" aria-label="每页条数">{% for key, value in size_fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label for="rc-page-size">显示</label><select name="size" id="rc-page-size" onchange="this.form.submit()">{% for size in sizes %}<option value="{{ size }}"{% if page.paginator.per_page == size %} selected{% endif %}>{{ size }}</option>{% endfor %}</select> 项结果 <noscript><button type="submit">确定</button></noscript>
+      </form></div>
+      <nav aria-label="送货对账分页">
+      {% if page.has_previous %}<a href="?{{ params }}&amp;page=1" aria-label="首页">«</a><a href="?{{ params }}&amp;page={{ page.previous_page_number }}" aria-label="上一页">‹</a>{% else %}<span aria-disabled="true">«</span><span aria-disabled="true">‹</span>{% endif %}
+      {% for n in pages %}{% if n == page.number %}<span aria-current="page">{{ n }}</span>{% elif n %}<a href="?{{ params }}&amp;page={{ n }}">{{ n }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}
+      {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}" aria-label="下一页">›</a><a href="?{{ params }}&amp;page={{ page.paginator.num_pages }}" aria-label="末页">»</a>{% else %}<span aria-disabled="true">›</span><span aria-disabled="true">»</span>{% endif %}
+      <a class="rc-excel" href="?{{ params }}&amp;fmt=xlsx" aria-label="导出 Excel" title="导出 Excel"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></a></nav>
+    </footer>
+  </div>
+</section>
+<script>
+document.querySelector('#rc-printer').addEventListener('change', function () {
+  if (this.value === 'system') document.querySelector('#rc-print').click();
+  this.selectedIndex = 0;
+});
+document.querySelector('.rc-table').addEventListener('click', function (event) {
+  if (event.target.closest('a') || window.getSelection().toString()) return;
+  const link = event.target.closest('tr[data-row-link]')?.querySelector('a');
+  if (!link) return;
+  if (event.ctrlKey || event.metaKey) window.open(link.href, '_blank', 'noopener');
+  else link.click();
+});
+</script>
+{% endblock %}

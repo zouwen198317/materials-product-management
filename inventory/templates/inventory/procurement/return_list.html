@@ -1,0 +1,43 @@
+{% extends 'inventory/base.html' %}
+{% block title %}供应商退货 - {{ brand_name }}{% endblock %}
+{% block content %}{% include 'inventory/procurement/return_styles.html' %}
+<section class="sr-workspace" aria-labelledby="sr-title">
+  <header class="sr-heading">
+    <div><h1 id="sr-title">供应商退货</h1><span>退货单</span></div>
+    {% if can_write %}<a class="sr-primary" href="{% url 'supplier_return_create' %}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建退货单</a>{% endif %}
+  </header>
+  <div class="sr-panel">
+    <form class="sr-filters" method="get" action="{{ url }}" aria-label="搜索退货单">
+      <input type="hidden" name="size" value="{{ page.paginator.per_page }}">
+      {% if request.GET.receipt %}{{ filters.receipt }}{{ filters.receipt.errors }}{% endif %}
+      {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
+      <div class="sr-search"><label class="sr-visually-hidden" for="{{ filters.q.id_for_label }}">搜索</label>{{ filters.q }}<button class="sr-primary" type="submit" aria-label="搜索" title="搜索"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></div>
+      {{ filters.q.errors }}
+      <details class="sr-advanced"{% if advanced_open %} open{% endif %}>
+        <summary><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="sr-show">显示高级过滤</span><span class="sr-hide">隐藏高级过滤</span></summary>
+        <div class="sr-options">
+          {% for field in filters.visible_fields %}{% if field.name != 'q' %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+          <div class="sr-filter-buttons"><button class="sr-primary" type="submit">筛选</button><a href="{{ url }}">重置</a><a href="?{{ params }}&amp;format=xlsx">导出 Excel</a><a href="?{{ params }}&amp;format=print" target="_blank" rel="noopener">打印</a></div>
+        </div>
+      </details>
+    </form>
+    <div class="sr-grid" role="region" aria-label="供应商退货单" tabindex="0">
+      <table class="sr-table">
+        <colgroup><col style="width:6%"><col style="width:8.15%"><col style="width:8.15%"><col style="width:9.25%"><col style="width:9.25%"><col style="width:6%"><col style="width:6%"><col style="width:8.15%"><col style="width:8.15%"><col style="width:8.15%"><col style="width:7%"><col style="width:8.15%"><col style="width:8.15%"></colgroup>
+        <thead><tr><th scope="col">操作</th>{% for title, next_sort, direction, base in headings %}<th scope="col"{% if direction %} aria-sort="{{ direction }}"{% endif %}><a href="?{{ base }}&amp;sort={{ next_sort }}" title="按{{ title }}排序"><span>{{ title }}</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4"/></svg></a></th>{% endfor %}</tr></thead>
+        <tbody>{% for row, values in rows %}<tr><td data-label="操作"><a href="{% url 'supplier_return_detail' row.pk %}">查看</a></td>{% for label, value in values %}<td data-label="{{ label }}">{% if value == None or value == '' %}<span class="sr-unknown">—</span>{% elif label == '数量' or label == '已退' %}{{ value|floatformat:'-3' }}{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
+        {% empty %}<tr class="sr-empty"><td colspan="13">{% if filters.errors %}请检查过滤条件{% else %}表中数据为空{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    <footer class="sr-footer">
+      <div><span>显示第 {{ page.start_index }} 至 {{ page.end_index }} 项结果，共 {{ page.paginator.count }} 项</span>
+      <form method="get" action="{{ url }}">{% for key, value in size_fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label for="sr-page-size">显示</label> <select name="size" id="sr-page-size" onchange="this.form.submit()">{% for size in sizes %}<option{% if page.paginator.per_page == size %} selected{% endif %}>{{ size }}</option>{% endfor %}</select> 项结果 <noscript><button type="submit">确定</button></noscript>
+      </form></div>
+      {% if page.paginator.num_pages > 1 %}<nav aria-label="退货单分页">{% if page.has_previous %}<a href="?{{ params }}&amp;page={{ page.previous_page_number }}" aria-label="上一页">‹</a>{% endif %}
+      {% for n in controls %}{% if n == page.number %}<span aria-current="page">{{ n }}</span>{% elif n %}<a href="?{{ params }}&amp;page={{ n }}">{{ n }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}
+      {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}" aria-label="下一页">›</a>{% endif %}</nav>{% endif %}
+    </footer>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends 'inventory/base.html' %}
+{% block title %}成品批次仓 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>成品批次仓</h2>
+  <form method="get" class="jbr-toolbar">
+    <label>搜索 <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="批次、产品、型号、客户、订单"></label>
+    <label>库存状态 <select name="status">
+      <option value="stock" {% if status == 'stock' %}selected{% endif %}>在库批次</option>
+      <option value="shipped" {% if status == 'shipped' %}selected{% endif %}>已全部出货</option>
+      <option value="void" {% if status == 'void' %}selected{% endif %}>已冲销</option>
+      <option value="all" {% if status == 'all' %}selected{% endif %}>全部批次</option>
+      <option value="legacy" {% if status == 'legacy' %}selected{% endif %}>未分批库存</option>
+    </select></label>
+    <button class="btn btn-ghost" type="submit">查询</button>
+    <a class="btn btn-ghost" href="{% url 'stock_report' %}?kind=finished">产品库存</a>
+    {% include 'inventory/_print_button.html' %}
+  </form>
+  <div class="jbr-scroll"><table class="jbr-responsive-table">
+    {% if status == 'legacy' %}
+    <thead><tr><th>产品编码 / 名称</th><th>产品规格</th><th>未分批数量</th><th>客户归属</th></tr></thead>
+    <tbody>{% for row in page %}<tr><td data-label="产品编码 / 名称"><a href="{% url 'product_detail' row.pk %}">{{ row.code }} · {{ row.name }}</a></td><td data-label="产品规格">{{ row.material_specification|default:"—" }}</td><td data-label="未分批数量">{{ row.unbatched|floatformat:"-3" }} {{ row.unit }}</td><td data-label="客户归属">未登记</td></tr>{% empty %}<tr><td colspan="4">没有未分批库存</td></tr>{% endfor %}</tbody>
+    {% else %}
+    <thead><tr><th>成品批次</th><th>产品名称</th><th>产品规格</th><th>客户 / 订单</th><th>生产日期</th><th>业务负责人</th><th>交货日期</th><th>入库 / 在库数量</th><th>状态</th></tr></thead>
+    <tbody>{% for row in page %}<tr>
+      <td data-label="成品批次"><a href="{% url 'finished_batch_detail' row.pk %}">{{ row.batch_no }}</a></td>
+      <td data-label="产品名称">{{ row.product_code }} · {{ row.product_name }}</td><td data-label="产品规格">{{ row.material_specification|default:"—" }}</td>
+      <td data-label="客户 / 订单">{{ row.customer.name }}<br>{{ row.schedule.customer_order.order_no }}</td>
+      <td data-label="生产日期">{{ row.production_date|date:"Y-m-d" }}</td><td data-label="业务负责人">{{ row.sales_owner }}</td>
+      <td data-label="交货日期">{{ row.delivery_date|date:"Y-m-d" }}</td>
+      <td data-label="入库 / 在库数量">{{ row.quantity|floatformat:"-3" }} / {{ row.remaining|floatformat:"-3" }} {{ row.unit }}</td>
+      <td data-label="状态">{% if row.voided_at %}已冲销{% elif not row.remaining %}已全部出货{% elif row.remaining < row.quantity %}部分出货{% else %}在库待出货{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="9">没有符合条件的成品批次</td></tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  {% include 'inventory/production/_workflow_pager.html' %}
+</section>
+{% endblock %}

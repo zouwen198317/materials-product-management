@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>供应商退货</title>
+<style>@page{size:A4 landscape;margin:10mm}body{font:12px sans-serif;color:#233347}table{width:100%;border-collapse:collapse}td,th{border:1px solid #9aa6b6;padding:5px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}@media print{button{display:none}}</style>
+<button type="button" onclick="window.print()">打印</button><h1>供应商退货</h1>
+<table><thead><tr>{% for key, label, field in columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for value in row %}<td>{{ value|default_if_none:'' }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="12">表中数据为空</td></tr>{% endfor %}</tbody></table></html>

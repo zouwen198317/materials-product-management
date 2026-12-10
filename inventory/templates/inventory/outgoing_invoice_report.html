@@ -1,0 +1,23 @@
+{% extends "inventory/base.html" %}
+{% block title %}销项发票 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>销项发票 <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <form method="get" class="filterbar">
+    <div class="field"><label>开始日期</label><input type="date" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label>结束日期</label><input type="date" name="to" value="{{ date_to }}"></div>
+    <div class="field"><label>关键词</label><input type="search" name="q" value="{{ keyword }}" placeholder="客户 / 项目 / 发票号"></div>
+    <button class="btn btn-primary" type="submit">查询</button><a class="btn btn-ghost" href="{% url 'outgoing_invoice_report' %}">重置</a>
+    <a class="btn btn-ghost" href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}export=xlsx">导出 Excel</a>
+  </form>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>开票日期</th><th>发票号码</th><th>客户</th><th>项目编号</th><th>项目名称</th><th>发票类型</th><th class="num">金额</th><th>备注</th><th class="no-print">操作</th></tr></thead>
+    <tbody>{% for invoice in invoices %}<tr>
+      <td>{{ invoice.invoice_date|date:'Y-m-d' }}</td><td>{{ invoice.invoice_no|default:'-' }}</td>
+      <td>{{ invoice.project.customer.name|default:'-' }}</td><td>{{ invoice.project.code }}</td><td>{{ invoice.project.name }}</td>
+      <td>{{ invoice.invoice_type|default:'-' }}</td><td class="num">¥{{ invoice.amount|floatformat:2 }}</td><td>{{ invoice.note|default:'-' }}</td>
+      <td class="no-print"><a href="{% url 'project_invoice_edit' invoice.pk %}">编辑</a> <form method="post" action="{% url 'project_invoice_delete' invoice.pk %}" style="display:inline" onsubmit="return confirm('确认删除开票记录？')">{% csrf_token %}<button class="link danger">删除</button></form></td>
+    </tr>{% empty %}<tr><td colspan="9" style="text-align:center">暂无销项发票记录</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

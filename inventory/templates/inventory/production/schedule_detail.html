@@ -1,0 +1,35 @@
+{% extends 'inventory/base.html' %}
+{% block title %}生产排单 {{ schedule.order_no }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>生产排单 {{ schedule.order_no }} · {{ schedule.get_status_display }}</h2>
+  <div class="jbr-toolbar">
+    {% if can_manage and schedule.status != 'stocked' and schedule.status != 'cancelled' %}
+      {% if schedule.status == 'pending' or schedule.status == 'running' %}
+        <form method="post">{% csrf_token %}{% if schedule.status == 'pending' %}<button class="btn btn-primary" name="action" value="start">开始生产</button>{% else %}<button class="btn btn-primary" name="action" value="complete">标记完工</button>{% endif %}</form>
+      {% endif %}
+      {% if schedule.status == 'completed' %}<a class="btn btn-primary" href="{% url 'production_schedule_receive' schedule.pk %}">成品入库</a>{% endif %}
+      <a class="btn btn-ghost" href="{% url 'production_schedule_edit' schedule.pk %}">编辑排单</a>
+      <form method="post" onsubmit="return confirm('确认取消此生产排单？已有的独立领料单不会自动冲回。')">{% csrf_token %}<button class="btn btn-ghost" name="action" value="cancel">取消排单</button></form>
+    {% endif %}
+    {% if batch %}<a class="btn btn-ghost" href="{% url 'finished_batch_detail' batch.pk %}">查看成品批次</a>{% endif %}
+    {% for url, label in issue_actions %}<a class="btn btn-primary" href="{{ url }}">{{ label }}</a>{% endfor %}
+    <a class="btn btn-ghost" href="{% url 'production_schedule_list' %}">排单列表</a>
+    <a class="btn btn-ghost" href="{% url 'internal_linked_sign' 'schedule' schedule.pk %}">发起签核</a>
+    {% include 'accounts/internal/linked_notice_button.html' with source_kind='schedule' source_id=schedule.pk %}
+    {% include 'inventory/_print_button.html' %}
+  </div>
+  <dl class="jbr-fields">
+    <div><dt>客户 / 订单</dt><dd>{{ schedule.customer_order.customer.name }} · {% if can_open_order %}<a href="{% url 'customer_order_detail' schedule.customer_order_id %}">{{ schedule.customer_order.order_no }}</a>{% else %}{{ schedule.customer_order.order_no }}{% endif %}</dd></div>
+    <div><dt>产品 / 规格</dt><dd><a href="{% url 'product_detail' schedule.product_id %}">{{ schedule.product.name }}</a> · {{ schedule.product.material_specification|default:"—" }}</dd></div>
+    <div><dt>排产数量</dt><dd>{{ schedule.quantity|floatformat:"-3" }} {{ schedule.product.unit }}</dd></div>
+    <div><dt>完工期限 / 交货日期</dt><dd>{{ schedule.due_date|date:"Y-m-d" }} / {{ schedule.delivery_date|date:"Y-m-d" }}</dd></div>
+    <div><dt>业务负责人 / 生产负责人</dt><dd>{{ schedule.sales_owner }} / {{ schedule.production_owner|default:"待分配" }}</dd></div>
+    <div><dt>开始 / 完工时间</dt><dd>{{ schedule.started_at|date:"Y-m-d H:i"|default:"—" }} / {{ schedule.completed_at|date:"Y-m-d H:i"|default:"—" }}</dd></div>
+    <div><dt>外协</dt><dd>{% if schedule.outsourced %}{{ schedule.contractor }}{% else %}无{% endif %}</dd></div>
+    {% if schedule.material_issue %}<div><dt>已过账领料单</dt><dd>{{ schedule.material_issue.order_no }}</dd></div>{% endif %}
+    <div class="jbr-wide"><dt>生产要求 / 备注</dt><dd style="overflow-wrap:anywhere">{{ schedule.note|default:"—"|linebreaksbr }}</dd></div>
+  </dl>
+  {% include 'inventory/production/_material_snapshot.html' %}
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'inventory/base.html' %}
+{% block title %}业务单据与审核 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/_workspace_tabs.html' %}
+<section class="internal-content">
+  <h2>业务单据与审核</h2>
+  <div class="jbr-toolbar">
+    <a class="btn btn-ghost" href="{{ return_url }}">返回信息平台</a>
+    <a class="btn btn-ghost" href="{% url 'internal_inbox' %}?tab=sign">我的待签核</a>
+    <a class="btn btn-ghost" href="#existing-documents">选择已有单据</a>
+  </div>
+  {% if groups %}<section aria-labelledby="new-document-heading">
+    <h3 id="new-document-heading">新建业务单据</h3>
+    {% for label, links in groups %}
+      <h4>{{ label }}</h4>
+      <div class="jbr-toolbar">{% for text, url in links %}<a class="btn btn-primary btn-sm" href="{{ url }}">{{ text }}</a>{% endfor %}</div>
+    {% endfor %}
+  </section>{% endif %}
+  <section id="existing-documents" aria-labelledby="existing-document-heading">
+    <h3 id="existing-document-heading">已有单据 · 提交审核或发通知</h3>
+    <form method="get" class="jbr-toolbar" action="{% url 'internal_documents' %}#existing-documents">
+      {% if department %}<input type="hidden" name="department" value="{{ department }}">{% endif %}
+      <label>单据类型 <select name="kind" required><option value="">请选择</option>{% for kind, label in kinds %}<option value="{{ kind }}"{% if selected_kind == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>关键词 <input type="search" name="q" value="{{ q }}" maxlength="100"></label>
+      <button class="btn btn-primary" type="submit">查询单据</button>
+    </form>
+    {% if page %}
+    <div class="jbr-scroll"><table class="jbr-responsive-table">
+      <thead><tr><th scope="col">单据</th><th scope="col">操作</th></tr></thead>
+      <tbody>{% for row in rows %}<tr>
+        <td data-label="单据"><a href="{{ row.url }}">{{ row.label }}</a></td>
+        <td data-label="操作"><div class="jbr-toolbar">
+          <a class="btn btn-primary btn-sm" href="{{ row.review }}">{% if row.native %}进入原单审核 / 办理{% else %}发起内部签核{% endif %}</a>
+          {% if row.notice %}<a class="btn btn-ghost btn-sm" href="{{ row.notice }}">发关联通知</a>{% endif %}
+          {% for label, url in row.actions %}<a class="btn btn-ghost btn-sm" href="{{ url }}">{{ label }}</a>{% endfor %}
+        </div></td>
+      </tr>{% empty %}<tr><td colspan="2">没有符合条件的单据。</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include 'inventory/production/_workflow_pager.html' %}
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

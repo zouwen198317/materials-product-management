@@ -1,0 +1,11 @@
+{% extends 'inventory/base.html' %}
+{% block title %}供应商送货明细 - {{ brand_name }}{% endblock %}
+{% block content %}<section class="card">
+  <h2>供应商送货明细{% if number %} · {{ number }}{% endif %}</h2>
+  <p>{{ supplier }} · {{ item.code }} {{ item.name }}</p>
+  <div class="jbr-toolbar"><a class="btn btn-ghost" href="{% url 'delivery_detail_report' %}">返回送货单报表</a>{% if source_url %}<a class="btn btn-ghost" href="{{ source_url }}">查看原单</a>{% endif %}</div>
+  <p>送货数量：{{ quantity|floatformat:'-3' }} {{ item.unit }}</p>
+  {% if form %}<form method="post">{% csrf_token %}{% include 'inventory/tables/fields.html' %}<div class="form-actions"><button type="submit" class="btn btn-primary">保存送货资料</button></div></form>
+  {% else %}<dl class="jbr-fields"><div><dt>送货时间</dt><dd>{% if metadata.delivered_at %}{{ metadata.delivered_at|date:'Y-m-d H:i:s' }}{% else %}{{ delivery_date|date:'Y-m-d' }}{% endif %}</dd></div><div><dt>是否赠品</dt><dd>{{ metadata.get_is_gift_display|default:'—' }}</dd></div><div><dt>旧物料编码</dt><dd>{{ metadata.legacy_code|default:'—' }}</dd></div><div><dt>物料规格</dt><dd>{{ metadata.specification|default:item.model_no|default:'—' }}</dd></div>
+  {% if show_prices %}<div><dt>供应商送货单价</dt><dd>{{ metadata.unit_price|default_if_none:'—' }}</dd></div><div><dt>含税单价</dt><dd>{{ metadata.tax_included_price|default_if_none:'—' }}</dd></div>{% endif %}</dl>{% endif %}
+</section>{% endblock %}

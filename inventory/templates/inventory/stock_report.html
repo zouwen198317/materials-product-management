@@ -1,0 +1,110 @@
+{% extends "inventory/base.html" %}
+{% block title %}库存报表 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>库存报表{% if show_price %}<span style="font-size:12px;font-weight:400;color:#6b7280;margin-left:8px">价格按入库日期记录；库存估值按有价入库加权均价估算</span>{% endif %}<span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>分类</label>
+      <select name="category">
+        <option value="">全部分类</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" {% if selected_category|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>
+          {{ c.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}"
+             placeholder="编码 / 名称 / 型号 / 尺寸 / 规格 / 品牌">
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'stock_report' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="{% url 'export_stock' %}" class="btn btn-ghost btn-sm">导出库存</a>
+      <a href="{% url 'export_items' %}" class="btn btn-ghost btn-sm">导出档案</a>
+      <a href="{% url 'export_ledger' %}" class="btn btn-ghost btn-sm">导出流水</a>
+      <a href="{% url 'export_outbound' %}" class="btn btn-ghost btn-sm">导出出库</a>
+    </div>
+  </form>
+
+  <p style="font-size:12px;color:#6b7280;margin:-8px 0 12px">
+    入库/出库合计按当前有效单据统计；已删除或作废单据不计入。盘点及其他非单据库存变动单列为净调整，当前库存仍以完整库存流水为准。
+  </p>
+
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>物料编码</th><th>物料名称</th><th>分类</th><th>型号规格</th><th>尺寸规格</th><th>技术参数</th>
+        <th>品牌</th><th>单位</th><th>供应商</th><th>联系人</th>
+        <th class="num">有效入库合计</th><th class="num">有效出库合计</th>
+        <th class="num">更正/盘点净调整</th>
+        <th class="num">当前库存</th><th class="num">安全库存</th>
+        {% if show_price %}<th class="num">当前采购参考价</th><th class="num">最近入库单价</th><th>价格日期</th><th class="num">历史入库加权均价</th><th class="num">库存参考估值</th>{% endif %}
+        <th>状态</th>{% if user.can_manage_items %}<th>操作</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.item.code }}</td>
+        <td><strong>{{ r.item.name }}</strong></td>
+        <td>{{ r.item.category.name }}</td>
+        <td>{{ r.item.model_no|default:"-" }}</td>
+        <td>{{ r.item.size_spec|default:"-" }}</td>
+        <td>{{ r.item.spec|default:"-" }}</td>
+        <td>{{ r.item.brand|default:"-" }}</td>
+        <td>{{ r.item.unit }}</td>
+        <td>
+          {% if r.item.supplier %}
+            <a href="{% url 'supplier_list' %}?q={{ r.item.supplier.name|urlencode }}" style="color:#2563eb">{{ r.item.supplier.name }}</a>
+          {% else %}-{% endif %}
+        </td>
+        <td>
+          {% if r.item.supplier %}
+            {{ r.item.supplier.contact_person|default:"-" }}
+            {% if r.item.supplier.phone %}<br><span style="color:#9ca3af;font-size:11px">{{ r.item.supplier.phone }}</span>{% endif %}
+          {% else %}-{% endif %}
+        </td>
+        <td class="num in">{% if r.in_sum %}+{{ r.in_sum }}{% else %}0{% endif %}</td>
+        <td class="num out">{% if r.out_sum %}-{{ r.out_sum }}{% else %}0{% endif %}</td>
+        <td class="num">{% if r.net_adjustment > 0 %}+{% endif %}{{ r.net_adjustment }}</td>
+        <td class="num {% if r.low %}low{% endif %}"><strong>{{ r.stock }}</strong></td>
+        <td class="num">{{ r.item.min_stock }}</td>
+        {% if show_price %}
+        <td class="num">{% if r.reference_price is not None %}¥{{ r.reference_price|floatformat:2 }}{% else %}-{% endif %}{% if r.price_warning %}<br><span class="badge low">价格差异 ≥30%</span>{% endif %}<br><a href="{% url 'item_price_history' r.item.pk %}">价格历史</a></td>
+        <td class="num">{% if r.latest_price is not None %}¥{{ r.latest_price|floatformat:2 }}{% else %}-{% endif %}</td>
+        <td>{{ r.latest_date|date:'Y-m-d'|default:'-' }}</td>
+        <td class="num">{% if r.average_price is not None %}¥{{ r.average_price|floatformat:2 }}{% else %}-{% endif %}</td>
+        <td class="num">{% if r.inventory_value is not None %}¥{{ r.inventory_value|floatformat:2 }}{% else %}-{% endif %}<br><small>参考估值，不代表剩余批次成本</small>{% if r.unpriced_quantity %}<br><small>有 {{ r.unpriced_quantity }} 件入库未录价</small>{% endif %}</td>
+        {% endif %}
+        <td>
+          {% if r.low %}
+            <span class="badge low">库存不足</span>
+          {% else %}
+            <span class="badge ok">正常</span>
+          {% endif %}
+        </td>
+        {% if user.can_manage_items %}<td><a href="{% url 'item_edit' r.item.pk %}?next={{ request.get_full_path|urlencode }}">编辑物料 / 盘点库存</a></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if show_price %}<tfoot><tr><th colspan="{% if user.can_manage_items %}21{% else %}20{% endif %}" style="text-align:right">当前筛选库存参考估值（按历史入库加权价估算）</th><th class="num">¥{{ total_inventory_value|floatformat:2 }}{% if has_unpriced_stock %}，含未定价记录，估值不完整{% endif %}</th></tr></tfoot>{% endif %}
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">🔍</div>
+    <p>没有找到匹配的物料</p>
+    <p style="margin-top:12px;font-size:13px">
+      可以去 <a href="{% url 'item_create' %}">新建物料</a>
+      或 <a href="{% url 'import_items' %}">批量导入</a>
+    </p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

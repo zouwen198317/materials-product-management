@@ -1,0 +1,144 @@
+{% extends "inventory/base.html" %}
+{% block title %}销售看板 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<style>
+  .sales-board{min-height:calc(100vh - 32px);padding:14px;background:#102a36;color:#e9f1f2;}
+  .sb-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:2px 4px 13px;margin-bottom:12px;border-bottom:1px solid #42606a;}
+  .sb-head h1{margin:0;color:#fff;font-size:23px;line-height:1.3;}
+  .sb-head p{margin:0 0 2px;color:#afc4c8;font-size:12px;}
+  .sb-head nav{display:flex;flex-wrap:wrap;gap:7px;}
+  .sb-head nav a{padding:6px 10px;border:1px solid #66818a;border-radius:3px;color:#e4f2f1;text-decoration:none;font-size:12px;}
+  .sb-head nav a:hover{background:#31535c;}
+  .sb-period{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+  .sb-tabs{display:flex;gap:3px;padding:3px;background:#1c3d49;border:1px solid #42606a;border-radius:4px;}
+  .sb-tabs a{padding:5px 13px;color:#c8d7da;text-decoration:none;border-radius:3px;font-size:13px;}
+  .sb-tabs a.active{background:#147a7e;color:#fff;}
+  .sb-date{display:flex;align-items:center;gap:7px;color:#d0dfe1;font-size:13px;}
+  .sb-date input{width:145px;min-width:0;padding:6px 8px;border:1px solid #66818a;border-radius:3px;background:#173742;color:#fff;}
+  .sb-date button{padding:6px 10px;border:1px solid #56a5a3;border-radius:3px;background:#147a7e;color:#fff;cursor:pointer;}
+  .sb-arrows{display:flex;align-items:center;gap:7px;}
+  .sb-arrows a{padding:5px 9px;border:1px solid #496872;border-radius:3px;color:#e3eeee;text-decoration:none;}
+  .sb-range{color:#9fb7bc;font-size:12px;}
+  .sb-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:10px;}
+  .sb-kpi{min-width:0;padding:10px 14px;border-top:3px solid #53b4ad;background:#1a3a46;}
+  .sb-kpi:nth-child(2){border-top-color:#8fc26b;}.sb-kpi:nth-child(3){border-top-color:#e4b455;}.sb-kpi:nth-child(4){border-top-color:#d27963;}
+  .sb-kpi span{display:block;color:#b8cdd0;font-size:12px;}.sb-kpi b{display:block;overflow-wrap:anywhere;color:#fff;font-size:21px;line-height:1.35;}
+  .sb-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(260px,.8fr);gap:10px;}
+  .sb-panel{min-width:0;padding:12px;background:#183641;border:1px solid #36535d;}
+  .sb-panel h2{margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #395963;color:#f0f5f5;font-size:14px;}
+  .sb-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(26px,1fr);align-items:end;gap:5px;height:218px;overflow-x:auto;padding:8px 2px 0;}
+  .sb-bar{display:flex;min-width:25px;height:100%;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;color:#a9c1c5;font-size:10px;}
+  .sb-bar i{display:block;width:min(100%,24px);min-height:2px;border-radius:2px 2px 0 0;background:#47aaa5;}
+  .sb-bar b{max-width:100%;overflow:hidden;color:#d5e2e3;font-size:10px;font-weight:500;white-space:nowrap;text-overflow:ellipsis;}
+  .sb-rank{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 2px;border-bottom:1px solid #304d57;font-size:12px;}
+  .sb-rank a{min-width:0;overflow:hidden;color:#dce9ea;text-decoration:none;text-overflow:ellipsis;white-space:nowrap;}
+  .sb-rank strong{color:#81d0bd;font-weight:600;}.sb-rank small{grid-column:1/-1;color:#9fb7bc;}
+  .sb-stages{display:flex;flex-wrap:wrap;gap:6px;}
+  .sb-stages a{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #45616a;border-radius:3px;color:#d9e6e7;text-decoration:none;font-size:11px;}
+  .sb-stages b{color:#8fd0bf;font-size:12px;}
+  .sb-query{grid-column:1/-1;}
+  .sb-query .filterbar{margin-bottom:8px;}
+  .sb-result{margin:0 0 8px;color:#b5c9cc;font-size:12px;}
+  .sb-table-wrap{overflow-x:auto;}
+  .sb-table{width:100%;min-width:760px;border-collapse:collapse;font-size:12px;color:#e2ecec;}
+  .sb-table th,.sb-table td{padding:8px 7px;border-bottom:1px solid #35515b;text-align:left;}
+  .sb-table th{color:#afc5c8;font-weight:500;white-space:nowrap;}
+  .sb-table td.num,.sb-table th.num{text-align:right;white-space:nowrap;}
+  .sb-table a{color:#a8d9d4;text-decoration:none;}
+  .sb-empty{padding:18px 4px;color:#9fb7bc;font-size:12px;}
+  body:has(.sales-board) .sidebar{display:none;}
+  body:has(.sales-board) .main{margin-left:0;}
+  body:has(.sales-board) .wrap{padding:0;}
+  @media(max-width:760px){
+    .sales-board{padding:9px;}.sb-head{align-items:flex-start;flex-direction:column;}.sb-head h1{font-size:20px;}
+    .sb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.sb-kpi{padding:9px 10px;}.sb-kpi b{font-size:18px;}
+    .sb-grid{grid-template-columns:minmax(0,1fr);}.sb-query{grid-column:auto;}.sb-chart{height:190px;}
+  }
+</style>
+<main class="sales-board">
+  <header class="sb-head">
+    <div><p>{{ brand_name }} / 业务部</p><h1>销售看板</h1></div>
+    <nav>
+      <a href="{% url 'workspace_home' %}">工作台</a>
+      <a href="{% url 'customer_order_list' %}">客户订单</a>
+      <a href="{% url 'delivery_list' %}">送货单</a>
+      {% if user.can_view_sales_amount or user.is_admin_role %}<a href="{% url 'customer_business' %}">客户合同与金额</a>{% endif %}
+      <a href="{% url 'stock_report' %}?kind=finished">产品库存</a>
+    </nav>
+  </header>
+
+  <section class="sb-period">
+    <nav class="sb-tabs" aria-label="统计周期">
+      <a class="{% if period == 'week' %}active{% endif %}" href="?period=week&date={{ anchor_date }}">按周</a>
+      <a class="{% if period == 'month' %}active{% endif %}" href="?period=month&date={{ anchor_date }}">按月</a>
+      <a class="{% if period == 'year' %}active{% endif %}" href="?period=year&date={{ anchor_date }}">按年</a>
+    </nav>
+    <form method="get" class="sb-date">
+      <input type="hidden" name="period" value="{{ period }}">
+      <label for="sales-date">选择日期</label><input id="sales-date" type="date" name="date" value="{{ anchor_date }}">
+      <button type="submit">查看</button>
+    </form>
+    <div class="sb-arrows">
+      <a href="?period={{ period }}&date={{ previous_anchor }}" aria-label="上一周期">‹</a>
+      <span class="sb-range">{{ start|date:'Y-m-d' }} 至 {{ end|date:'Y-m-d' }}</span>
+      <a href="?period={{ period }}&date={{ next_anchor }}" aria-label="下一周期">›</a>
+    </div>
+  </section>
+
+  <section class="sb-kpis">
+    <div class="sb-kpi"><span>销售送货单</span><b>{{ total_count }}</b></div>
+    <div class="sb-kpi"><span>客户数</span><b>{{ customer_count }}</b></div>
+    {% if show_amounts %}<div class="sb-kpi"><span>销售金额</span><b>¥{{ total_amount|floatformat:2 }}</b></div>
+    <div class="sb-kpi"><span>已收 / 未收</span><b>¥{{ total_received|floatformat:2 }} / ¥{{ total_unpaid|floatformat:2 }}</b></div>
+    {% else %}<div class="sb-kpi"><span>客户订单</span><b>{{ stage_order_count }}</b></div>
+    <div class="sb-kpi"><span>未取消订单</span><b>{{ active_order_count }}</b></div>{% endif %}
+  </section>
+
+  <section class="sb-grid">
+    <section class="sb-panel">
+      <h2>{% if period == 'week' %}每周销售趋势{% elif period == 'year' %}年度月度销售趋势{% else %}月度每日销售趋势{% endif %}</h2>
+      <div class="sb-chart">
+        {% for row in chart %}
+          <div class="sb-bar" title="{{ row.label }}：{% if show_amounts %}¥{{ row.amount|floatformat:2 }}，{% endif %}{{ row.count }} 单">
+            <b>{% if show_amounts %}{{ row.amount|floatformat:0 }}{% else %}{{ row.count }}{% endif %}</b><i style="height:{% if show_amounts %}{{ row.percent }}{% else %}{{ row.count_percent }}{% endif %}%"></i><span>{{ row.label }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="sb-panel">
+      <h2>客户销售排行</h2>
+      {% for row in customer_ranking %}
+        <div class="sb-rank">{% if user.can_view_sales_amount or user.is_admin_role %}<a href="{% url 'customer_business' %}?q={{ row.name|urlencode }}">{{ forloop.counter }}. {{ row.name }}</a><strong>¥{{ row.amount|floatformat:2 }}</strong><small>{{ row.count }} 单 · 已收 ¥{{ row.received|floatformat:2 }} · 未收 ¥{{ row.unpaid|floatformat:2 }}</small>{% else %}<span>{{ forloop.counter }}. {{ row.name }}</span><strong>{{ row.count }} 单</strong>{% endif %}</div>
+      {% empty %}<p class="sb-empty">本周期暂无销售送货记录</p>{% endfor %}
+    </section>
+
+    <section class="sb-panel sb-query">
+      <h2>销售单据查询</h2>
+      <form method="get" class="filterbar">
+        <input type="hidden" name="period" value="{{ period }}"><input type="hidden" name="date" value="{{ anchor_date }}">
+        <div class="field"><label>关键词</label><input type="search" name="q" value="{{ keyword }}" placeholder="销售订单号 / 送货单号 / 客户 / 产品"></div>
+        <div class="field"><label>客户</label><select name="customer"><option value="">全部客户</option>{% for customer in customers %}<option value="{{ customer.pk }}" {% if selected_customer|stringformat:'s' == customer.pk|stringformat:'s' %}selected{% endif %}>{{ customer.name }}</option>{% endfor %}</select></div>
+        <button class="btn btn-primary">查询</button>
+        <a class="btn btn-ghost" href="?period={{ period }}&date={{ anchor_date }}">重置</a>
+      </form>
+      <p class="sb-result">当前周期符合条件 {{ result_count }} 单{% if show_amounts %}，金额 ¥{{ result_amount|floatformat:2 }}，未收 ¥{{ result_unpaid|floatformat:2 }}{% endif %}{% if result_count > 100 %}，表格显示最近 100 单{% endif %}</p>
+      <div class="sb-table-wrap"><table class="sb-table">
+        <thead><tr><th>送货单号</th><th>日期</th><th>客户</th><th>客户订单号</th>{% if show_amounts %}<th class="num">金额</th><th class="num">已收</th><th class="num">未收</th>{% endif %}</tr></thead>
+        <tbody>{% for order in orders %}
+          <tr><td><a href="{% url 'delivery_detail' order.pk %}">{{ order.delivery_no|default:order.order_no }}</a></td><td>{{ order.outbound_date }}</td><td>{{ order.customer__name|default:'-' }}</td><td>{{ order.sales_order_no|default:'-' }}</td>{% if show_amounts %}<td class="num">¥{{ order.amount|floatformat:2 }}</td><td class="num">¥{{ order.received_amount|floatformat:2 }}</td><td class="num">¥{{ order.unpaid|floatformat:2 }}</td>{% endif %}</tr>
+        {% empty %}<tr><td colspan="7" class="sb-empty">本周期没有符合条件的送货单</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+
+    <section class="sb-panel sb-query">
+      <h2>客户订单阶段</h2>
+      <div class="sb-stages">
+        {% for stage in order_stages %}<a href="{% url 'customer_order_list' %}?status={{ stage.value }}&from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">{{ stage.label }} <b>{{ stage.count }}</b></a>
+        {% empty %}<p class="sb-empty">本周期暂无客户订单</p>{% endfor %}
+      </div>
+    </section>
+  </section>
+</main>
+{% endblock %}

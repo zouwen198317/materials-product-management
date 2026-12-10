@@ -1,0 +1,276 @@
+{% extends "inventory/base.html" %}
+{% block title %}改善建议 - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .suggestions { color:#1f2937; }
+  .suggestions h1 { margin-bottom:12px; font-size:22px; }
+  .suggestions .card { padding:16px; border-radius:8px; margin-bottom:14px; }
+  .suggestions h2 { margin-bottom:0; padding:0; border:0; }
+  .suggestions textarea {
+    display:block; width:100%; min-width:0; padding:8px 10px; border:1px solid #9ca3af;
+    border-radius:5px; font:inherit; color:inherit; resize:vertical;
+  }
+  .suggestions textarea:focus { outline:2px solid #2563eb; outline-offset:1px; }
+  .suggestions .submission-bar, .suggestions .list-bar, .suggestions .paging {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .suggestions .submission-bar, .suggestions .paging { margin-top:10px; }
+  .suggestions .meta { color:#4b5563; font-size:13px; overflow-wrap:anywhere; }
+  .suggestions .errorlist { margin:4px 0 4px 1.25em; color:#991b1b; }
+  .suggestions .filters { display:flex; flex-wrap:wrap; gap:4px; }
+  .suggestions .filters [aria-current="true"] { background:#dbeafe; color:#1e40af; border-color:#93c5fd; }
+  .suggestions .list { list-style:none; margin-top:10px; }
+  .suggestions .entry { border-top:1px solid #e5e7eb; padding:12px 0 4px; }
+  .suggestions .entry + .entry { margin-top:8px; }
+  .suggestions .entry-header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .suggestions .delete-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:10px; }
+  .suggestions .delete-tools label { display:inline-flex; align-items:center; gap:6px; }
+  .suggestions .delete-tools label[hidden] { display:none; }
+  .suggestions input[type=checkbox] { width:16px; height:16px; accent-color:#2563eb; }
+  .suggestions .entry-actions { display:flex; gap:6px; margin-left:auto; }
+  .suggestions .entry-actions:has(details[open]) { flex-basis:100%; align-items:flex-start; }
+  .suggestions .delete-one { color:#b91c1c; }
+  .suggestions [disabled] { opacity:.55; cursor:not-allowed; }
+  .suggestions .message { margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .suggestions .body-preview { display:block; color:#1f2937; font-weight:400; }
+  .suggestions details[open] .body-preview { display:none; }
+  .suggestions .attachments { display:flex; flex-wrap:wrap; gap:6px 12px; list-style:none; margin-top:8px; }
+  .suggestions .attachments li { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .suggestions .attachments a { color:#1e40af; }
+  .suggestions .attachment-field { margin-top:10px; }
+  .suggestions .attachment-field input[type=file] { width:100%; min-width:0; }
+  .suggestions .attachment-queue:not(:empty) { display:flex; flex-wrap:wrap; gap:6px 12px; list-style:none; }
+  .suggestions .attachment-queue li { display:flex; align-items:center; gap:6px; min-width:0; max-width:100%; }
+  .suggestions .attachment-queue span { min-width:0; overflow-wrap:anywhere; }
+  .suggestions .attachment-queue img { width:40px; height:40px; object-fit:contain; flex:none; }
+  .suggestions .attachment-status:empty { display:none; }
+  .suggestions .attachment-status { color:#991b1b; overflow-wrap:anywhere; }
+  .suggestions .reply { margin:8px 0 0; padding-left:10px; border-left:2px solid #a7f3d0; }
+  .suggestions .entry form, .suggestions details { margin-top:6px; }
+  .suggestions details summary { width:fit-content; color:#1e40af; cursor:pointer; font-weight:500; }
+  .suggestions .entry-actions details { margin-top:0; }
+  .suggestions .entry-actions details[open] { flex:1; min-width:0; }
+  .suggestions .entry-actions summary { list-style:none; }
+  .suggestions .entry-actions summary::-webkit-details-marker { display:none; }
+  .suggestions .suggestion-reply-form { display:grid; gap:6px; max-width:520px; padding:10px; border:1px solid #d1d5db; border-radius:5px; }
+  .suggestions .suggestion-reply-form textarea { box-sizing:border-box; }
+  .suggestions .resolution label { display:block; margin-bottom:4px; }
+  .suggestions .resolution button { margin-top:6px; }
+</style>
+<section class="suggestions">
+  <h1>改善建议</h1>
+  <form class="card" id="suggestion-submit" method="post" enctype="multipart/form-data" action="{% url 'suggestions' %}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="field">
+      <label for="{{ form.content.id_for_label }}">问题留言</label>
+      {{ form.content }}
+      {{ form.content.errors }}
+    </div>
+    <div class="field attachment-field" data-attachment-limit="{{ attachment_limit }}" data-attachment-mb="{{ attachment_mb }}">
+      <label for="{{ form.attachments.id_for_label }}">图片或文件（选填）</label>
+      {{ form.attachments }}
+      {{ form.attachments.errors }}
+      <span class="meta" id="suggestion-attachment-limit">最多 {{ attachment_limit }} 个，每个不超过 {{ attachment_mb }} MB</span>
+      <ul class="attachment-queue" aria-label="待提交附件"></ul>
+      <p class="attachment-status" role="status"></p>
+      {% if form.errors and form.files %}<p class="meta">重新提交时请再次选择附件。</p>{% endif %}
+    </div>
+    <div class="submission-bar">
+      <button class="btn btn-primary" type="submit">提交留言</button>
+      <span class="meta" id="suggestion-limit">最多 50,000 字</span>
+    </div>
+  </form>
+
+  <section class="card" aria-labelledby="suggestion-list-heading">
+    <div class="list-bar">
+      <h2 id="suggestion-list-heading">{% if user.is_admin_role %}全部留言{% else %}我的留言{% endif %}</h2>
+      <nav class="filters" aria-label="留言状态">
+        {% for value, label in filters %}
+          <a class="btn btn-ghost btn-sm" href="{% url 'suggestions' %}?status={{ value }}"
+             {% if value == status %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% if user.is_admin_role and page.object_list %}
+      <form id="suggestion-delete" class="delete-tools" method="post"
+            action="{% url 'suggestion_delete' %}?status={{ status }}&amp;page={{ page.number }}">
+        {% csrf_token %}
+        <label hidden><input type="checkbox" id="suggestion-select-all">全选本页</label>
+        <button class="btn btn-ghost btn-sm" type="submit" name="scope" value="selected">删除选中</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="scope" value="filtered">删除全部筛选结果（{{ page.paginator.count }} 条）</button>
+        <span class="meta" id="suggestion-selected-count" role="status"></span>
+      </form>
+    {% elif user.is_admin_role and failed_row %}
+      <form id="suggestion-delete" method="post" action="{% url 'suggestion_delete' %}?status=all&amp;page={{ page.number }}">
+        {% csrf_token %}
+      </form>
+    {% endif %}
+    <ol class="list">
+      {% if failed_row and failed_row not in page.object_list %}
+        {% include 'accounts/_suggestion_entry.html' with entry=failed_row outside_page=True %}
+      {% endif %}
+      {% for entry in page %}
+        {% include 'accounts/_suggestion_entry.html' %}
+      {% empty %}
+        <li class="entry meta">当前没有留言。</li>
+      {% endfor %}
+    </ol>
+    {% if page.has_other_pages %}
+      <nav class="paging" aria-label="留言分页">
+        <span class="meta">第 {{ page.number }} / {{ page.paginator.num_pages }} 页 · 共 {{ page.paginator.count }} 条</span>
+        <div class="btn-group">
+          {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="{% url 'suggestions' %}?status={{ status }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+          {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="{% url 'suggestions' %}?status={{ status }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  </section>
+</section>
+<script>
+  (() => {
+    const form = document.getElementById('suggestion-submit');
+    const input = form.elements.attachments;
+    const queue = form.querySelector('.attachment-queue');
+    const status = form.querySelector('.attachment-status');
+    const limits = input.closest('.attachment-field').dataset;
+    const maxFiles = Number(limits.attachmentLimit);
+    const maxBytes = Number(limits.attachmentMb) * 1024 * 1024;
+    const extensions = new Set(input.accept.split(','));
+    const imageTypes = new Map([
+      ['image/png', '.png'], ['image/jpeg', '.jpg'], ['image/webp', '.webp'],
+      ['image/gif', '.gif'], ['image/bmp', '.bmp'],
+    ]);
+
+    function applyFiles(files) {
+      const transfer = new DataTransfer();
+      files.forEach(file => transfer.items.add(file));
+      input.files = transfer.files;
+      if (input.files.length !== files.length) throw new Error('Cannot update the file input');
+    }
+
+    let selected = Array.from(input.files || []);
+    try {
+      applyFiles(selected);
+    } catch (_) {
+      return;
+    }
+
+    let imageNumber = 0;
+    let previewUrls = [];
+    function renderQueue() {
+      previewUrls.forEach(url => URL.revokeObjectURL(url));
+      previewUrls = [];
+      queue.replaceChildren();
+      selected.forEach((file, index) => {
+        const row = document.createElement('li');
+        if (imageTypes.has(file.type.toLowerCase())) {
+          const image = document.createElement('img');
+          const url = URL.createObjectURL(file);
+          previewUrls.push(url);
+          image.alt = '';
+          image.addEventListener('error', () => image.remove(), {once: true});
+          image.src = url;
+          row.append(image);
+        }
+        const name = document.createElement('span');
+        name.textContent = file.name;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-ghost btn-sm';
+        remove.textContent = '移除';
+        remove.setAttribute('aria-label', `移除附件 ${file.name}`);
+        remove.addEventListener('click', () => {
+          const remaining = selected.filter((_, i) => i !== index);
+          applyFiles(remaining);
+          selected = remaining;
+          status.textContent = '';
+          renderQueue();
+          (queue.querySelectorAll('button')[index] || queue.querySelector('button') || input).focus();
+        });
+        row.append(name, remove);
+        queue.append(row);
+      });
+    }
+
+    function addFiles(files) {
+      const next = [...selected];
+      const errors = new Set();
+      for (const file of files) {
+        const suffix = file.name.match(/\.[^.]+$/)?.[0].toLowerCase() || '';
+        if (next.length >= maxFiles) {
+          errors.add(`每条留言最多 ${maxFiles} 个附件。`);
+          break;
+        }
+        if (!file.size) {
+          errors.add(`「${file.name}」为空文件。`);
+        } else if (file.size > maxBytes) {
+          errors.add(`「${file.name}」超过 ${limits.attachmentMb} MB。`);
+        } else if (!extensions.has(suffix)) {
+          errors.add(`「${file.name}」的文件格式不支持。`);
+        } else {
+          next.push(file);
+        }
+      }
+      applyFiles(next);
+      selected = next;
+      status.textContent = [...errors].join(' ');
+      renderQueue();
+    }
+
+    function transferredFiles(transfer) {
+      const files = Array.from(transfer?.files || []);
+      return files.length ? files : Array.from(transfer?.items || [])
+        .filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean);
+    }
+
+    input.addEventListener('change', () => addFiles(Array.from(input.files)));
+    form.elements.content.addEventListener('paste', event => {
+      const files = transferredFiles(event.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      addFiles(files.map(file => {
+        const extension = imageTypes.get(file.type.toLowerCase());
+        if (!extension || (file.name && !/^image(?:\.[^.]+)?$/i.test(file.name))) return file;
+        return new File([file], `粘贴图片-${++imageNumber}${extension}`, {type: file.type});
+      }));
+    });
+    form.addEventListener('dragover', event => {
+      if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
+    });
+    form.addEventListener('drop', event => {
+      const files = transferredFiles(event.dataTransfer);
+      if (!files.length) return;
+      event.preventDefault();
+      addFiles(files);
+    });
+    renderQueue();
+  })();
+</script>
+{% if user.is_admin_role and page.object_list %}
+<script>
+  (() => {
+    const form = document.getElementById('suggestion-delete');
+    const selectAll = document.getElementById('suggestion-select-all');
+    const checks = [...document.querySelectorAll('input[name="ids"][form="suggestion-delete"]')];
+    const selectedButton = form.querySelector('[value="selected"]');
+    const countLabel = document.getElementById('suggestion-selected-count');
+    function refresh() {
+      const count = checks.filter(check => check.checked).length;
+      selectAll.checked = count === checks.length;
+      selectAll.indeterminate = count > 0 && count < checks.length;
+      selectedButton.disabled = count === 0;
+      countLabel.textContent = `已选 ${count} 条`;
+    }
+    selectAll.parentElement.hidden = false;
+    selectAll.addEventListener('change', () => {
+      checks.forEach(check => { check.checked = selectAll.checked; });
+      refresh();
+    });
+    checks.forEach(check => check.addEventListener('change', refresh));
+    window.addEventListener('pageshow', refresh);
+    refresh();
+  })();
+</script>
+{% endif %}
+{% endblock %}

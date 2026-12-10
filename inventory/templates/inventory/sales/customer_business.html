@@ -1,0 +1,109 @@
+{% extends "inventory/base.html" %}
+{% block title %}客户生意 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat">
+    <div class="label">累计生意额</div>
+    <div class="value">¥{{ totals.business }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">已收款</div>
+    <div class="value">¥{{ totals.paid }}</div>
+  </div>
+  <div class="stat {% if totals.unpaid > 0 %}warn{% endif %}">
+    <div class="label">客户还欠</div>
+    <div class="value">¥{{ totals.unpaid }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">已开票</div>
+    <div class="value">¥{{ totals.invoiced }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">客户 / 客户订单 / 合同档案</div>
+    <div class="value">{{ totals.customer_count }} / {{ totals.customer_order_count }} / {{ totals.project_count }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>客户生意
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      跟每个客户做了多少钱、收了多少、还欠多少、开了多少票</span>
+  </h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    生意额 = 合同金额 + 正式送货单金额。数据按客户自动归总。
+    {% if not user.can_view_sales_amount and user.role == 'pm' %}
+      <br><strong style="color:#92400e">你看到的是授权范围内的合同档案</strong>，其他客户金额不计入。
+    {% endif %}
+  </p>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="客户 / 客户订单号 / 送货单号 / 合同关键词">
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'customer_business' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto">
+      <a href="{% url 'customer_business_export' %}" class="btn btn-ghost btn-sm">导出 Excel</a>
+    </div>
+  </form>
+
+  {% if rows %}
+  <table>
+    <thead><tr>
+      <th>客户</th><th>联系人</th>
+      <th class="num">合同档案</th><th class="num">客户订单</th><th class="num">送货单</th>
+      <th class="num">合同金额</th><th class="num">送货单金额</th>
+      <th class="num">累计生意额</th><th class="num">已收</th>
+      <th class="num">还欠</th><th class="num">已开票</th><th>操作</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>
+          <a href="{% url 'customer_business_detail' r.customer.pk %}" style="color:#2563eb">
+            <strong>{{ r.customer.name }}</strong></a>
+          {% if r.customer.short_name %}<br><span style="color:#9ca3af;font-size:11px">{{ r.customer.short_name }}</span>{% endif %}
+        </td>
+        <td>{{ r.customer.contact_summary }}</td>
+        <td class="num">{{ r.project_count }}</td>
+        <td class="num">{{ r.customer_order_count }}</td>
+        <td class="num">{{ r.sales_count }}</td>
+        <td class="num">¥{{ r.contract }}</td>
+        <td class="num">¥{{ r.sales_total }}</td>
+        <td class="num"><strong>¥{{ r.total_business }}</strong></td>
+        <td class="num in">¥{{ r.total_paid }}</td>
+        <td class="num {% if r.total_unpaid > 0 %}out{% endif %}">¥{{ r.total_unpaid }}</td>
+        <td class="num">¥{{ r.invoiced }}</td>
+        <td><a href="{% url 'customer_business_detail' r.customer.pk %}">明细</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="5" style="text-align:right">合计</th>
+        <th colspan="3" class="num">¥{{ totals.business }}</th>
+        <th class="num">¥{{ totals.paid }}</th>
+        <th class="num">¥{{ totals.unpaid }}</th>
+        <th class="num">¥{{ totals.invoiced }}</th>
+        <th></th>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">🤝</div>
+    {% if keyword %}
+      <p>没有符合条件的客户</p>
+      <p style="margin-top:12px;font-size:13px"><a href="{% url 'customer_business' %}">清除筛选</a></p>
+    {% else %}
+      <p>还没有客户生意数据</p>
+      <p style="margin-top:12px;font-size:13px">
+        在客户档案关联合同金额或开正式送货单后，这里会自动汇总
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

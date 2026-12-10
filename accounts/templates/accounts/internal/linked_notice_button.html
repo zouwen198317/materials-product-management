@@ -1,0 +1,2 @@
+{% url 'internal_linked_notice' source_kind source_id as linked_notice_url %}
+{% if linked_notice_url %}<a class="btn btn-ghost no-print" href="{{ linked_notice_url }}">发送关联通知</a>{% endif %}

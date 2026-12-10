@@ -1,0 +1,38 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{% if order.pk %}编辑采购单{% else %}新增采购单{% endif %} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{% if order.pk %}编辑采购单 {{ order.order_no }}{% else %}新增采购单{% endif %}</h2>
+  {% if order.customer_order_id %}<p>来源客户订单：<a href="{% url 'order_department_document' order.customer_order_id 'procurement' %}">{{ order.customer_order.order_no }}</a></p>{% endif %}
+  {% if order.issue_request_id %}<p>来源领料需求：<a href="{% url 'issue_purchase_detail' order.issue_request_id %}">{{ order.issue_request.number }}</a></p>{% endif %}
+  <form method="post">{% csrf_token %}{{ formset.management_form }}
+    {{ form.non_field_errors }}{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <div class="form-grid">{% for field in form.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+    <h2 style="margin-top:20px">采购物料 <button class="btn btn-ghost btn-sm" type="button" id="purchase-line-add">＋添加物料</button></h2>
+    {{ formset.non_form_errors }}
+    <div id="purchase-lines">{% for line in formset %}{% include 'inventory/purchases/edit_line.html' with line=line %}{% endfor %}</div>
+    <template id="purchase-empty-line">{% include 'inventory/purchases/edit_line.html' with line=formset.empty_form %}</template>
+    <div class="form-actions"><button class="btn btn-primary">保存草稿</button><a class="btn btn-ghost" href="{% if order.pk %}{% url 'purchase_detail' order.pk %}{% else %}{% url 'purchase_list' %}{% endif %}">返回</a></div>
+  </form>
+</section>
+<script>
+(() => {
+  const rows = document.getElementById('purchase-lines'), total = document.getElementById('id_lines-TOTAL_FORMS');
+  const template = document.getElementById('purchase-empty-line');
+  document.getElementById('purchase-line-add').addEventListener('click', () => {
+    const index = Number(total.value);
+    if (index >= 100) return;
+    rows.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__prefix__', index));
+    total.value = index + 1;
+  });
+  rows.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove]');
+    if (!button) return;
+    const row = button.closest('fieldset'), input = row.querySelector('input[name$="-DELETE"]');
+    input.checked = true;
+    row.hidden = true;
+  });
+  for (const row of rows.querySelectorAll('fieldset')) if (row.querySelector('input[name$="-DELETE"]').checked) row.hidden = true;
+})();
+</script>
+{% endblock %}

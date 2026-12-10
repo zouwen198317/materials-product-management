@@ -1,0 +1,61 @@
+{% comment %}Department workspace navigation. View permissions remain enforced by each endpoint.{% endcomment %}
+<aside class="sidebar">
+  <div class="logo">
+    {{ brand_head }}<span>{{ brand_tail }}</span>
+    <div class="logo-subtitle">{{ brand_subtitle }}</div>
+  </div>
+  <a href="{% url 'workspace_home' %}" class="home-btn" title="回到部门工作台">
+    <span class="home-icon">⌂</span> 工作台
+  </a>
+  <a href="{% url 'all_modules' %}" class="all-modules-btn{% if request.resolver_match.url_name == 'all_modules' %} active{% endif %}">
+    所有模块
+  </a>
+
+  {% if internal_counts %}
+  <div class="nav-group internal-sidebar">
+    <a href="{% url 'internal_inbox' %}"{% if request.resolver_match.url_name == 'internal_inbox' %} class="active"{% endif %}>
+      个人信息箱<span class="internal-count" data-unread-personal>（{{ internal_counts.unread }}）</span>{% if internal_counts.sign %} <span class="internal-count internal-red">{{ internal_counts.sign }} 待签核</span>{% endif %}
+    </a>
+    {% if internal_active_board %}<a href="{{ internal_active_board.url }}">部门信息面板<span class="internal-count" data-unread-department="{{ internal_active_board.code|default:'' }}">（{{ internal_active_board.unread|default:0 }}）</span></a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if available_departments %}
+    <div class="department-switcher" aria-label="部门工作台">
+      {% for department in available_departments %}
+        <a href="{{ department.url }}" class="department-link{% if department.active %} active{% endif %}">
+          {{ department.name }}
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <nav aria-label="部门功能">
+    {% for group in department_groups %}
+      <div class="nav-group">
+        <span class="nav-title">{{ group.title }}</span>
+        {% for link in group.links %}
+          <a href="{{ link.url }}"{% if link.active %} class="active"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </nav>
+
+  {% url 'suggestions' as suggestions_url %}
+  {% if user.is_authenticated and suggestions_url %}
+    <a href="{{ suggestions_url }}"
+       class="all-modules-btn suggestions-link{% if request.resolver_match.url_name == 'suggestions' or request.resolver_match.url_name == 'suggestion_resolve' or request.resolver_match.url_name == 'suggestion_delete' %} active{% endif %}"
+       {% if request.resolver_match.url_name == 'suggestions' or request.resolver_match.url_name == 'suggestion_resolve' or request.resolver_match.url_name == 'suggestion_delete' %}aria-current="page"{% endif %}>改善建议</a>
+  {% endif %}
+
+  <div class="sidebar-utility">
+    {% if user.is_authenticated %}
+      <a href="{% url 'profile' %}" class="user-name">{% firstof user.get_full_name user.login_name user.username %}</a>
+      <div class="utility-links">
+        <a href="{% url 'change_password' %}">修改密码</a>
+        {% if user.can_access_backoffice %}<a href="{% url 'admin:index' %}">后台管理</a>{% endif %}
+      </div>
+      {% include 'accounts/_logout_button.html' with sidebar_logout=True %}
+    {% endif %}
+  </div>
+</aside>

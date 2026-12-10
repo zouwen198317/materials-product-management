@@ -1,0 +1,171 @@
+{% extends "inventory/base.html" %}
+{% block title %}财务收支明细 - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .finance-add-row { background:#f0fdf4; }
+  .finance-add-form { display:grid; grid-template-columns:120px 110px minmax(260px,2.4fr) 110px 120px minmax(160px,1.4fr) minmax(180px,1.6fr) 140px auto; gap:8px; align-items:end; min-width:1340px; }
+  .finance-add-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .finance-add-field label { color:#4b5563; font-size:11px; font-weight:600; }
+  .finance-add-field input, .finance-add-field select { box-sizing:border-box; width:100%; min-width:0; height:36px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:4px; background:#fff; font-size:13px; font-family:inherit; }
+  .finance-add-field.summary { min-width:260px; }
+  .finance-add-field.purpose { min-width:160px; }
+  .finance-add-field.attachment { grid-column:1/-2; }
+  .finance-add-field.attachment input { height:auto; }
+  .finance-add-errors { grid-column:1/-1; color:#b91c1c; font-size:12px; }
+  .finance-attachments { min-width:180px; }
+  .finance-attachments a { display:block; color:#2563eb; }
+  .finance-attachments form { display:flex; align-items:center; gap:4px; margin-top:5px; }
+  .finance-attachments input[type=file] { width:150px; min-width:0; font-size:11px; }
+  .finance-table th:last-child, .finance-table td:last-child { position:sticky; right:0; z-index:2; min-width:100px; background:#fff; box-shadow:-3px 0 5px rgba(15,23,42,.08); }
+  .finance-table thead th:last-child { z-index:3; background:#f8fafc; }
+  .finance-table .finance-add-row td { position:static; }
+  .finance-list-actions { display:flex; justify-content:flex-end; margin:10px 0; }
+  .finance-list-actions .btn { min-width:88px; }
+  @media(max-width:900px) { .finance-add-form { grid-template-columns:repeat(2,minmax(130px,1fr)); min-width:0; } }
+  @media(max-width:600px) {
+    .finance-add-form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .finance-add-field.summary, .finance-add-field.purpose { min-width:0; }
+    .finance-add-field.summary, .finance-add-field.attachment { grid-column:1/-1; }
+    .finance-add-field label { font-size:10px; }
+    .finance-add-field input, .finance-add-field select { font-size:12px; padding:6px; }
+    .finance-add-form > .btn-group { grid-column:1/-1; flex-wrap:wrap !important; }
+    .finance-add-form > .btn-group .btn { flex:1 1 auto; }
+    .finance-table { display:block; width:100%; min-width:0; overflow:visible; }
+    .finance-table thead { display:none; }
+    .finance-table tbody { display:block; width:100%; }
+    .finance-table tbody tr:not(.finance-add-row) {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px;
+      width:100%; padding:8px; margin-bottom:8px;
+      border:1px solid #e5e7eb; border-radius:6px; background:#fff;
+    }
+    .finance-table tbody tr:not(.finance-add-row) td {
+      display:block; min-width:0; padding:5px 2px;
+      border-bottom:1px solid #f3f4f6; overflow-wrap:anywhere;
+    }
+    .finance-table tbody tr:not(.finance-add-row) td::before {
+      content:attr(data-label); display:block; margin-bottom:2px;
+      color:#6b7280; font-size:10px; font-weight:600;
+    }
+    .finance-table tbody tr:not(.finance-add-row) td:nth-child(4),
+    .finance-table tbody tr:not(.finance-add-row) td:nth-child(11),
+    .finance-table tbody tr:not(.finance-add-row) td:nth-child(12) { grid-column:1/-1; }
+    .finance-table tbody tr:not(.finance-add-row) td:last-child {
+      position:static; min-width:0; background:transparent; box-shadow:none;
+    }
+    .finance-table .finance-add-row { display:table-row; }
+    .finance-table .finance-add-row > td { display:table-cell; width:100%; padding:8px; }
+    .finance-table tfoot { display:block; }
+    .finance-table tfoot tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .finance-table tfoot th { padding:6px 3px; font-size:10px; white-space:normal; }
+    .finance-table tfoot th:nth-child(2), .finance-table tfoot th:nth-child(3) { text-align:right; }
+    .finance-attachments { min-width:0; }
+    .finance-attachments form { flex-wrap:wrap; }
+    .finance-attachments input[type=file] { width:min(100%,210px); }
+    .finance-list-actions { margin:8px 0; }
+  }
+</style>
+<div class="card">
+  <h2>收支明细表 <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <div class="btn-group" style="margin-bottom:16px">
+    <a class="btn btn-ghost" href="{% url 'finance_export' %}?{{ request.GET.urlencode }}">导出 Excel</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="label">累计期初余额</div><div class="value">¥{{ opening_total|floatformat:2 }}</div></div>
+    <div class="stat ok"><div class="label">收入合计</div><div class="value">¥{{ income_total|floatformat:2 }}</div></div>
+    <div class="stat warn"><div class="label">支出合计</div><div class="value">¥{{ expense_total|floatformat:2 }}</div></div>
+    <div class="stat"><div class="label">当前结余</div><div class="value">¥{{ balance_total|floatformat:2 }}</div></div>
+  </div>
+  <form method="get" class="filterbar">
+    <div class="field"><label>关键词</label><input type="search" name="q" value="{{ filters.q }}" placeholder="摘要 / 用途 / 项目编号 / 凭证"></div>
+    <div class="field"><label>项目</label><input type="search" name="project" value="{{ filters.project }}" placeholder="输入项目名称或编号"></div>
+    <div class="field"><label>类型</label><select name="kind"><option value="">全部类型</option>{% for value,label in kind_choices %}<option value="{{ value }}" {% if filters.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label>日期从</label><input type="date" name="from" value="{{ filters.from }}"></div>
+    <div class="field"><label>日期到</label><input type="date" name="to" value="{{ filters.to }}"></div>
+    <button class="btn btn-primary" type="submit">查询</button><a class="btn btn-ghost" href="{% url 'finance_list' %}">重置</a>
+  </form>
+  <div class="finance-list-actions">
+    <button type="button" class="btn btn-primary finance-add-toggle" aria-expanded="{% if new_entry_form.is_bound %}true{% else %}false{% endif %}" aria-controls="finance-add-row">{% if new_entry_form.is_bound %}收起新增{% else %}+ 新增{% endif %}</button>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="finance-table">
+    <thead><tr><th>序号</th><th>日期</th><th>凭证编号</th><th>摘要</th><th class="num">收入（元）</th><th class="num">支出（元）</th><th class="num">余额（元）</th><th>账户</th><th>用途</th><th>项目编号</th><th>经办人</th><th>附件</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr id="finance-add-row" class="finance-add-row" {% if not new_entry_form.is_bound %}hidden{% endif %}><td colspan="13">
+        <form method="post" enctype="multipart/form-data" action="{% url 'finance_list' %}" class="finance-add-form">
+          {% csrf_token %}
+          <div class="finance-add-field">{{ new_entry_form.date.label_tag }}{{ new_entry_form.date }}{% for error in new_entry_form.date.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.voucher_no.label_tag }}{{ new_entry_form.voucher_no }}{% for error in new_entry_form.voucher_no.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field summary">{{ new_entry_form.summary.label_tag }}{{ new_entry_form.summary }}{% for error in new_entry_form.summary.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.kind.label_tag }}{{ new_entry_form.kind }}{% for error in new_entry_form.kind.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.amount.label_tag }}{{ new_entry_form.amount }}{% for error in new_entry_form.amount.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.account.label_tag }}{{ new_entry_form.account }}{% for error in new_entry_form.account.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.account.label_tag }}{{ new_entry_form.account }}{% for error in new_entry_form.account.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field purpose">{{ new_entry_form.purpose.label_tag }}{{ new_entry_form.purpose }}{% for error in new_entry_form.purpose.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.project.label_tag }}{{ new_entry_form.project }}{% for error in new_entry_form.project.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field">{{ new_entry_form.operator_name.label_tag }}{{ new_entry_form.operator_name }}{% for error in new_entry_form.operator_name.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="finance-add-field attachment">{{ attachment_form.attachment.label_tag }}{{ attachment_form.attachment }}{% for error in attachment_form.attachment.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
+          <div class="btn-group" style="align-items:center;flex-wrap:nowrap">
+            <button class="btn btn-primary btn-sm" type="submit">保存记录</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="finance-add-cancel">取消</button>
+          </div>
+          {% if new_entry_form.non_field_errors %}<div class="finance-add-errors">{{ new_entry_form.non_field_errors }}</div>{% endif %}
+        </form>
+      </td></tr>
+      {% for e in entries %}<tr>
+        <td>{{ forloop.counter }}</td><td>{{ e.date|date:'Y年n月j日' }}</td><td>{{ e.voucher_no|default:'-' }}</td><td>{{ e.summary }}</td>
+        <td class="num in">{% if e.kind == 'income' or e.kind == 'opening' %}{{ e.amount|floatformat:2 }}{% else %}0.00{% endif %}</td>
+        <td class="num out">{% if e.kind == 'expense' %}{{ e.amount|floatformat:2 }}{% else %}0.00{% endif %}</td>
+        <td class="num">{{ e.running_balance|floatformat:2 }}</td><td>{{ e.purpose|default:'-' }}</td>
+        <td>{{ e.account.name|default:'未指定' }}</td><td>{{ e.project|default:'-' }}</td><td>{{ e.operator_name|default:e.operator.get_full_name|default:e.operator.username }}</td>
+        <td class="finance-attachments">
+          {% for attachment in e.attachments.all %}<a href="{% url 'finance_attachment_download' attachment.pk %}" title="{{ attachment.original_name }}">{{ attachment.original_name|truncatechars:24 }}</a>{% empty %}<span style="color:#9ca3af">-</span>{% endfor %}
+          <form method="post" enctype="multipart/form-data" action="{% url 'finance_attachment_upload' e.pk %}">{% csrf_token %}<input type="file" name="attachment" aria-label="上传附件，最大100MB"><button class="link" type="submit">上传</button></form>
+        </td>
+        <td><div class="act"><a href="{% url 'finance_edit' e.pk %}">编辑</a><form method="post" action="{% url 'finance_delete' e.pk %}" onsubmit="return confirm('确定删除此财务记录？')">{% csrf_token %}<button class="link danger">删除</button></form></div></td>
+      </tr>{% empty %}<tr><td colspan="13" style="text-align:center;color:#6b7280">暂无符合条件的收支记录</td></tr>{% endfor %}
+      </tbody>
+      <tfoot><tr><th colspan="4" class="num">当前筛选合计</th><th class="num">{{ income_total|floatformat:2 }}</th><th class="num">{{ expense_total|floatformat:2 }}</th><th colspan="6"></th><th></th></tr></tfoot>
+    </table>
+  </div>
+  <div class="finance-list-actions">
+    <button type="button" class="btn btn-primary finance-add-toggle" aria-expanded="{% if new_entry_form.is_bound %}true{% else %}false{% endif %}" aria-controls="finance-add-row">{% if new_entry_form.is_bound %}收起新增{% else %}+ 新增{% endif %}</button>
+  </div>
+</div>
+{% if project_totals %}<div class="card"><h2>按项目统计</h2><div style="overflow-x:auto"><table><thead><tr><th>项目</th><th class="num">收入</th><th class="num">支出</th><th class="num">收支净额</th></tr></thead><tbody>{% for r in project_totals %}<tr><td>{{ r.project }}</td><td class="num in">{{ r.income|floatformat:2 }}</td><td class="num out">{{ r.expense|floatformat:2 }}</td><td class="num">{{ r.net|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+<script>
+  (function () {
+    var toggles = document.querySelectorAll('.finance-add-toggle');
+    var row = document.getElementById('finance-add-row');
+    var cancel = document.getElementById('finance-add-cancel');
+    var form = row.querySelector('form');
+
+    var headers = Array.from(document.querySelectorAll('.finance-table thead th')).map(function (th) {
+      return th.textContent.trim();
+    });
+    document.querySelectorAll('.finance-table tbody tr:not(.finance-add-row)').forEach(function (record) {
+      record.querySelectorAll('td').forEach(function (cell, index) {
+        cell.dataset.label = headers[index] || '';
+      });
+    });
+
+    function setOpen(open) {
+      row.hidden = !open;
+      toggles.forEach(function (toggle) {
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.textContent = open ? '收起新增' : '+ 新增';
+      });
+      if (open) row.querySelector('#id_date').focus();
+    }
+
+    toggles.forEach(function (toggle) {
+      toggle.addEventListener('click', function () {
+        setOpen(row.hidden);
+      });
+    });
+    cancel.addEventListener('click', function () {
+      form.reset();
+      setOpen(false);
+    });
+  }());
+</script>
+{% endblock %}

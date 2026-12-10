@@ -1,0 +1,63 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:860px">
+  <h2>{{ title }}</h2>
+  <form method="post" class="form-grid" onsubmit="this.action=location.pathname">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {{ field }}
+        {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+        {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<div style="color:#dc2626;grid-column:1/-1">{{ e }}</div>{% endfor %}
+
+    <div style="grid-column:1/-1;background:#f9fafb;border-radius:8px;padding:14px 16px">
+      <div style="font-weight:600;margin-bottom:8px">按配方将扣减的原料</div>
+      {% if preview %}
+        <table class="lines-table">
+          <thead><tr><th>原料名称</th><th>原料规格</th><th class="num">单件用量</th><th class="num">生产 1 个需要</th></tr></thead>
+          <tbody>
+            {% for r in preview %}
+            <tr><td>{{ r.component.name }}</td><td data-label="原料规格">{{ r.component.material_specification|default:"—" }}</td><td data-label="原料规格">{{ r.component.material_specification|default:"—" }}</td>
+              <td class="num">{{ r.per_unit }} {{ r.component.unit }}</td>
+              <td class="num">{{ r.required }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div style="font-size:12px;color:#6b7280;margin-top:8px">
+          填好生产数量后点保存，系统会按「单件用量 × 数量」扣减原料并增加成品；库存不足会整单拒绝。
+        </div>
+      {% else %}
+        <div style="font-size:13px;color:#6b7280">选择产品后这里会显示它的配方；如果产品还没有配方，请先到「产品与配方」里维护。</div>
+      {% endif %}
+    </div>
+
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary" id="wz-save">保存并入库</button>
+      <span style="align-self:center;font-size:13px;color:#6b7280">选择产品后会自动刷新以显示配方</span>
+      <a href="{% url 'assembly_list' %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+</div>
+<script>
+  // 切换产品时刷新预览（用 GET 重新加载表单）
+  document.querySelector('[name=product]').addEventListener('change', function () {
+    if (this.value) {
+      var f = this.form;
+      var tmp = document.createElement('form');
+      tmp.method = 'get';
+      tmp.action = location.pathname;
+      var inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = 'product'; inp.value = this.value;
+      tmp.appendChild(inp);
+      document.body.appendChild(tmp); tmp.submit();
+    }
+  });
+
+</script>
+{% endblock %}

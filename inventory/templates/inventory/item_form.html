@@ -1,0 +1,82 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px">
+  <h2>{{ title }}</h2>
+  {% if item %}<p style="margin-bottom:12px"><a href="{% url 'item_price_history' item.pk %}">查看该物料完整单价历史</a></p>{% endif %}
+  <form method="post" class="form-grid" id="item-form">
+    {% csrf_token %}
+    {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+    {% for field in form %}
+      {% if field.name == 'new_category' %}
+        {# 分类的「现场新建」输入框，默认收起，点分类旁边的按钮才出现 #}
+        <div class="field" id="new-cat-wrap" style="display:none">
+          <label>{{ field.label }}
+            <span style="font-weight:400;color:#6b7280">（保存物料时一起创建）</span></label>
+          <div style="display:flex;gap:8px;align-items:center">
+            {{ field }}
+            <button type="button" class="btn btn-ghost btn-sm"
+                    onclick="wzHideNewCat()">收起</button>
+          </div>
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+          {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% else %}
+        <div class="field">
+          <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+          {{ field }}
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+          {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+          {% if field.name == 'category' %}
+            <div style="margin-top:4px">
+              <button type="button" class="btn btn-ghost btn-sm"
+                      onclick="wzShowNewCat()">+ 分类里没有，现场新建</button>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    {% include 'inventory/_catalog_attribute_datalists.html' %}
+
+    {% for e in form.non_field_errors %}<div style="color:#dc2626;grid-column:1/-1">{{ e }}</div>{% endfor %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary">保存</button>
+      <a href="{% url 'dashboard' %}" class="btn btn-ghost">取消</a>
+      {% if item and user.can_delete %}
+        <button form="item-delete-form" type="submit" class="btn btn-danger" style="margin-left:auto">删除这个物料</button>
+      {% endif %}
+    </div>
+    {% include 'inventory/_variant_confirmation.html' %}
+  </form>
+  {% if item and user.can_delete %}
+    <form id="item-delete-form" method="post" action="{% url 'item_delete' item.pk %}"
+          onsubmit="return confirm('确定删除此原料？有关联业务时会改为停用。')">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'dashboard' %}">
+    </form>
+  {% endif %}
+</div>
+
+<script>
+function wzShowNewCat() {
+  var w = document.getElementById('new-cat-wrap');
+  w.style.display = 'flex';
+  var i = w.querySelector('input');
+  if (i) i.focus();
+  w.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+function wzHideNewCat() {
+  var w = document.getElementById('new-cat-wrap');
+  w.querySelector('input').value = '';
+  w.style.display = 'none';
+}
+// 表单填过新分类名（比如保存失败回显）就自动展开
+document.addEventListener('DOMContentLoaded', function () {
+  var w = document.getElementById('new-cat-wrap');
+  if (w && w.querySelector('input').value.trim()) w.style.display = 'flex';
+});
+</script>
+{% endblock %}

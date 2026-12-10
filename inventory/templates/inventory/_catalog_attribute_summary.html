@@ -1,0 +1,15 @@
+{% if attribute_groups %}
+  <details class="no-print" style="margin:8px 0 12px"{% if attribute_key %} open{% endif %}>
+    <summary>型号、规格、导热系数统计{% if attribute_key %} · {{ attribute_label }}：{{ attribute_value }}{% endif %}</summary>
+    {% if attribute_key %}<p><a href="{{ attribute_clear_query }}">清除参数筛选</a></p>{% endif %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 18px;margin:8px 0">
+      {% for group in attribute_groups %}<section style="min-width:0;overflow-wrap:anywhere">
+        <strong>{{ group.label }}</strong>
+        {% if group.entries %}<ul style="list-style:none;padding:0;margin:4px 0">
+          {% for row in group.entries %}<li><a href="{{ row.url }}"{% if group.key == attribute_key and row.attribute_value == attribute_value %} aria-current="true"{% endif %}>{{ row.attribute_value }} · {{ row.count }} 条</a></li>{% endfor %}
+        </ul>{% if group.more %}<small>显示前 20 项，其余可用关键词查找。</small>{% endif %}
+        {% else %}<p>当前范围无已填数据</p>{% endif %}
+      </section>{% endfor %}
+    </div>
+  </details>
+{% endif %}

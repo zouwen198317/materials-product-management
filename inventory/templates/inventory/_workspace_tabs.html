@@ -1,0 +1,9 @@
+{% if internal_counts %}
+{% with current=request.resolver_match.url_name %}
+<nav class="workspace-tabs no-print" aria-label="工作台视图">
+  <a href="{% url 'workspace_home' %}"{% if current == 'workspace_home' or current == 'department_workspace' %} aria-current="page"{% endif %}>工作台</a>
+  <a href="{% if internal_active_board %}{{ internal_active_board.url }}{% else %}{% url 'department_messages_home' %}{% endif %}"{% if current == 'department_messages' or current == 'department_message_detail' or current == 'department_messages_home' %} aria-current="page"{% endif %}>部门信息平台<span class="internal-count" data-unread-department="{{ internal_active_board.code|default:'' }}">（{{ internal_active_board.unread|default:0 }}）</span></a>
+  <a href="{% url 'internal_inbox' %}"{% if current != 'workspace_home' and current != 'department_workspace' and current != 'department_messages' and current != 'department_message_detail' and current != 'department_messages_home' %} aria-current="page"{% endif %}>个人信息平台<span class="internal-count" data-unread-personal>（{{ internal_counts.unread }}）</span></a>
+</nav>
+{% endwith %}
+{% endif %}

@@ -1,0 +1,75 @@
+{% extends "inventory/base.html" %}
+{% block title %}供应商 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>供应商名录</h2>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}"
+             placeholder="供应商名称 / 联系人 / 电话 / 地址">
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'supplier_list' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="/admin/inventory/supplier/add/" class="btn btn-primary btn-sm">+ 新建供应商</a>
+      <a href="{% url 'export_suppliers' %}" class="btn btn-ghost btn-sm">导出 Excel</a>
+    </div>
+  </form>
+
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>供应商名称</th><th>简称</th><th>联系人</th><th>联系电话</th>
+        <th>手机</th><th>邮箱</th><th>地址</th>
+        <th class="num">供应物料</th><th>状态</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.sup.name }}</strong>{% if r.sup.code %}<br><span style="color:#9ca3af;font-size:11px">{{ r.sup.code }}</span>{% endif %}</td>
+        <td>{{ r.sup.short_name|default:"-" }}</td>
+        <td>{{ r.sup.contact_person|default:"-" }}</td>
+        <td>{{ r.sup.phone|default:"-" }}</td>
+        <td>{{ r.sup.mobile|default:"-" }}</td>
+        <td>{{ r.sup.email|default:"-" }}</td>
+        <td>{{ r.sup.address|default:"-" }}</td>
+        <td class="num">{{ r.item_count }}</td>
+        <td>
+          {% if r.sup.is_active %}
+            <span class="badge ok">启用</span>
+          {% else %}
+            <span class="badge low">停用</span>
+          {% endif %}
+        </td>
+        <td><a href="/admin/inventory/supplier/{{ r.sup.id }}/change/" style="color:#2563eb">编辑</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">🏭</div>
+    <p>还没有录入供应商</p>
+    <p style="margin-top:12px;font-size:13px">
+      <a href="/admin/inventory/supplier/add/">新建供应商</a> 后，
+      在原料档案里选择「默认供应商」即可关联
+    </p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>供应商与物料的关系</h2>
+  <p style="color:#4b5563;line-height:1.9">
+    每种<b>原料</b>可以指定一个<b>默认供应商</b>（在原料档案填写）。<br>
+    每次<b>入库</b>时也可以选择当次的供应商 —— 因为同一物料可能从不同渠道采购。<br>
+    <b>供应商联系人信息</b>（姓名、电话、手机、邮箱）随供应商档案一起保存，
+    在原料列表、入库单、导出的 Excel 中都会一并显示。
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}{{ product.name }} - 产品详情 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <header>
+    <h1 style="font-size:22px;overflow-wrap:anywhere">{{ product.name }}</h1>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0 10px;overflow-wrap:anywhere">
+      <span>产品编码：{{ product.code }}</span>
+      <span>分类：{{ product.category.name }}</span>
+      <span>型号：{{ product.model_no|default:'—' }}</span>
+      <span>尺寸规格：{{ product.size_spec|default:'—' }}</span>
+      <span>导热系数：{{ product.thermal_conductivity|default:'—' }}</span>
+      <span>成品库存：{{ stock }} {{ product.unit }}</span>
+      {% if show_sale_price %}<span>最近销售单价：{{ last_sale_price|cny }}</span>{% endif %}
+      {% if shipping %}<span>正式出货状态：{% for label, style in shipping %}<span class="badge {{ style }}">{{ label }}</span> {% endfor %}</span>{% endif %}
+    </div>
+    {% if product.spec %}<p style="color:#6b7280;font-size:13px;overflow-wrap:anywhere">技术参数：{{ product.spec }}</p>{% endif %}
+    <div class="btn-group">
+      {% if can_assemble %}<a href="{% url 'assembly_create' %}?product={{ product.pk }}" class="btn btn-primary btn-sm">按此配方登记生产</a>{% endif %}
+      {% if can_edit_product_profile %}<a href="{% url 'product_edit' product.pk %}" class="btn btn-ghost btn-sm">编辑产品信息</a>{% endif %}
+      <a href="{% url 'product_list' %}" class="btn btn-ghost btn-sm">返回产品列表</a>
+    </div>
+  </header>
+
+<section id="product-materials" aria-labelledby="product-materials-title" style="margin-top:16px">
+  <h2 id="product-materials-title">原料明细{% if rows %}（{{ rows|length }} 种）{% endif %}</h2>
+  {% if rows %}
+  <table>
+    <thead><tr><th>原料编码</th><th>原料名称</th><th>原料规格</th><th class="num">单件用量</th><th>单位</th><th class="num">原料库存</th><th class="num">可生产件数</th><th>备注</th>{% if show_price %}<th>估算单价 / 来源</th><th>单件用料金额</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.b.component.code }}</td>
+        <td><strong>{{ r.b.component.name }}</strong></td><td>{{ r.b.component.material_specification|default:"—" }}</td>
+        <td class="num">{{ r.b.quantity }}</td>
+        <td>{{ r.b.component.unit }}</td>
+        <td class="num {% if r.stock <= 0 %}low{% endif %}">{{ r.stock }}</td>
+        <td class="num">{{ r.can_make }}</td>
+        <td>{{ r.b.remark|default:'—' }}</td>
+        {% if show_price %}<td>{% if r.price is not None %}{{ r.price|cny }} · {% endif %}{{ r.source }}</td><td>{{ r.cost|cny }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if show_price %}<p style="margin-top:8px"><strong>单件已计价原料合计：{{ known_cost|cny }}</strong>{% if missing_prices %} · {{ missing_prices }} 项无有效价格{% endif %}</p>{% endif %}
+  {% else %}<p>该产品暂无原料明细。</p>
+  {% endif %}
+  {% if can_edit %}
+  <details id="product-materials-editor"{% if formset.is_bound %} open{% endif %} style="margin-top:12px">
+    <summary style="color:#2563eb;cursor:pointer;font-weight:600">{% if rows %}编辑原料明细{% else %}添加原料明细{% endif %}</summary>
+    <form method="post" novalidate style="margin-top:8px">
+      {% csrf_token %}
+      {{ formset.management_form }}
+      {% for e in formset.non_form_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+      <button type="button" class="btn btn-primary btn-sm" onclick="wzAddLine(this)">＋添加原料</button>
+      <table class="lines-table">
+        <thead><tr><th style="width:35%">原料名称</th><th>原料规格</th><th style="width:18%">单件用量 *</th><th>备注</th><th>操作</th></tr></thead>
+        <tbody class="lines-body" id="lines-body">
+          {% for f in formset %}
+          <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}"{% if f.DELETE.value %} style="display:none"{% endif %}>
+            <td>{{ f.component }}{{ f.component.errors }}{{ f.non_field_errors }}</td><td data-material-spec>—</td>
+            <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.remark }}{{ f.remark.errors }}</td>
+            <td>
+              {{ f.id }}{{ f.DELETE }}
+              <button type="button" class="del" aria-label="删除原料行" onclick="wzDelLine(this)">×</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">保存原料明细</button>
+      </div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+</div>
+
+{% if show_completion %}{% include 'inventory/production/_completion_list.html' %}{% endif %}
+
+{% if rows and user.can_outbound %}
+<div class="card">
+  <h2>按产品配方领料</h2>
+  <form method="get" action="{% url 'issue_create' %}" class="filterbar">
+    <input type="hidden" name="product" value="{{ product.pk }}">
+    <div class="field"><label for="issue-product-quantity">产品数量</label><input id="issue-product-quantity" type="number" name="quantity" value="1" min="0.001" step="0.001" required></div>
+    <button type="submit" class="btn btn-primary">生成领料单</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>最近生产记录</h2>
+  {% if assemblies %}
+  <table>
+    <thead><tr><th>组装单号</th><th>日期</th><th class="num">数量</th>{% if show_price %}<th class="num">单位成本</th>{% endif %}<th>经办人</th></tr></thead>
+    <tbody>
+      {% for o in assemblies %}
+      <tr><td><a href="{% url 'assembly_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.assemble_date }}</td><td class="num">{{ o.quantity }}</td>
+        {% if show_price %}<td class="num">{{ o.unit_cost|cny }}</td>{% endif %}
+        <td>{{ o.operator_display }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af">还没有生产记录</p>
+  {% endif %}
+</div>
+{% endblock %}

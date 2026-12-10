@@ -1,0 +1,39 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:760px">
+  <h2>{{ title }}</h2>
+
+  <div class="summary-panel" style="margin-bottom:20px">
+    <div class="box"><div class="k">合同金额</div>
+      <div class="v">{% if project.contract_amount %}¥{{ project.contract_amount }}{% else %}<span style="color:#9ca3af;font-size:15px">未填</span>{% endif %}</div></div>
+    <div class="box"><div class="k">已收</div>
+      <div class="v" style="color:#059669">¥{{ project.paid_amount }}</div></div>
+    {% if project.overpaid_amount %}
+    <div class="box"><div class="k">超合同收款</div>
+      <div class="v" style="color:#b45309">¥{{ project.overpaid_amount }}</div></div>
+    {% endif %}
+    <div class="box"><div class="k">还欠</div>
+      <div class="v" style="color:{% if project.unpaid_amount > 0 %}#dc2626{% else %}#111827{% endif %}">
+        {% if project.unpaid_amount is not None %}¥{{ project.unpaid_amount }}{% else %}—{% endif %}</div></div>
+  </div>
+
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {{ field }}
+        {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+        {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<div style="color:#dc2626;grid-column:1/-1">{{ e }}</div>{% endfor %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary">保存收款</button>
+      <a href="{% url 'project_detail' project.pk %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

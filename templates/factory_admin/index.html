@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+
+{% block bodyclass %}{{ block.super }} jbr-admin-panel{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content %}
+  <div class="jbr-admin-sections">
+    <section aria-labelledby="management-heading">
+      <h2 id="management-heading">系统管理</h2>
+      <ul class="jbr-admin-links">
+        {% for label, url in management_links %}
+          <li><a href="{{ url }}">{{ label }}<span aria-hidden="true">›</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section aria-labelledby="review-heading">
+      <h2 id="review-heading">业务核查</h2>
+      <ul class="jbr-admin-links">
+        {% for label, url in review_links %}
+          <li><a href="{{ url }}">{{ label }}<span aria-hidden="true">›</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+  <details class="jbr-admin-maintenance">
+    <summary>高级维护</summary>
+    <ul class="jbr-admin-links">
+      <li><a href="{% url 'admin:data_directory' %}">数据模型<span aria-hidden="true">›</span></a></li>
+      <li><a class="jbr-admin-danger" href="{% url 'system_reset' %}">数据清理与清零<span aria-hidden="true">›</span></a></li>
+    </ul>
+  </details>
+{% endblock %}

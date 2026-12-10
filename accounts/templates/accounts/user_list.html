@@ -1,0 +1,105 @@
+{% extends "inventory/base.html" %}
+{% block title %}用户管理 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>用户管理</h2>
+  <div class="jbr-toolbar">
+    <a class="btn {% if status_filter %}btn-ghost{% else %}btn-primary{% endif %}" href="{% url 'user_list' %}">全部用户</a>
+    <a class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-ghost{% endif %}" href="{% url 'user_list' %}?status=pending">注册待审核{% if pending_count %} <span class="internal-count internal-red">{{ pending_count }}</span>{% endif %}</a>
+    <a class="btn {% if status_filter == 'rejected' %}btn-primary{% else %}btn-ghost{% endif %}" href="{% url 'user_list' %}?status=rejected">已拒绝</a>
+    <a href="{% url 'user_create' %}" class="btn btn-primary" style="margin-left:auto">＋新建用户</a>
+  </div>
+
+  <form method="get" class="filterbar">
+    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="账号 / 用户名 / 姓名 / 部门 / 电话">
+    </div>
+    <div class="field">
+      <label>角色</label>
+      <select name="role">
+        <option value="">全部角色</option>
+        {% for k, v in role_choices %}
+          <option value="{{ k }}" {% if role_filter == k %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>部门</label>
+      <select name="department">
+        <option value="">全部部门</option>
+        {% for value, label in department_choices %}
+          <option value="{{ value }}" {% if department_filter == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'user_list' %}{% if status_filter %}?status={{ status_filter|urlencode }}{% endif %}" class="btn btn-ghost">重置</a>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>账号</th><th>用户名</th><th>姓名</th><th>基础角色</th><th>额外权限</th><th>职务</th><th>部门</th><th>电话</th>
+        <th>状态</th><th>最近登录</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td><strong>{{ u.username }}</strong>{% if u.pk == user.pk %}<span style="color:#9ca3af;font-size:11px"> （我）</span>{% endif %}</td>
+        <td>{{ u.login_name|default:"—" }}</td>
+        <td>{{ u.get_full_name|default:"-" }}</td>
+        <td><span class="badge role-{{ u.role }}">{{ u.get_role_display }}</span></td>
+        <td>{% for grant in u.permission_grant_labels %}<div>{{ grant }}</div>{% empty %}—{% endfor %}</td>
+        <td>
+          {{ u.get_position_display }}
+          {% if u.is_high_position %}<span class="badge ok" style="font-size:10px">高管</span>{% endif %}
+        </td>
+        <td>
+          {{ u.department|default:"-" }}
+          {% if u.in_rd_department and not u.is_high_position %}
+            <span class="badge low" style="font-size:10px">看不到金额</span>
+          {% endif %}
+        </td>
+        <td>{{ u.phone|default:"-" }}</td>
+        <td>
+          {% if u.registration_status == 'pending' or u.registration_status == 'rejected' %}<span class="badge low">{{ u.get_registration_status_display }}</span>
+          {% elif u.is_active %}<span class="badge ok">启用</span>
+          {% else %}<span class="badge low">停用</span>{% endif %}
+        </td>
+        <td>{{ u.last_login|date:"Y-m-d H:i"|default:"从未登录" }}</td>
+        <td>
+          <div class="act">
+            {% if u.registration_status == 'pending' %}
+            <a href="{% url 'registration_review' u.pk %}">审核申请</a>
+            {% elif u.registration_status == 'rejected' %}
+            <a href="{% url 'registration_review' u.pk %}">审核结果</a>
+            {% else %}
+            <a href="{% url 'user_edit' u.pk %}">编辑</a>
+            <form method="post" action="{% url 'user_reset_password' u.pk %}"
+                  onsubmit="return confirm('确定为该账号设置随机新密码？')">
+              {% csrf_token %}
+              <button type="submit" class="link">重置密码</button>
+            </form>
+            {% endif %}
+            {% if u.pk != user.pk %}
+            <form method="post" action="{% url 'user_delete' u.pk %}"
+                  onsubmit="return confirm('确定删除该用户？有关联业务记录的账号只会停用。')">
+              {% csrf_token %}
+              <button type="submit" class="link danger">删除</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="11"><div class="empty"><p>{% if status_filter == 'pending' %}暂无待审核申请{% else %}没有匹配的用户{% endif %}</p></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+</div>
+{% endblock %}

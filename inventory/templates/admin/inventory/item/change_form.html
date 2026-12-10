@@ -1,0 +1,9 @@
+{% extends 'admin/change_form.html' %}
+{% load static %}
+{% block after_field_sets %}
+  {{ block.super }}
+  {% if adminform.form.variant_confirmation %}
+    {% include 'inventory/_variant_confirmation.html' with form=adminform.form only %}
+    <script src="{% static 'factory/tables.js' %}?v=variants-20261203" defer></script>
+  {% endif %}
+{% endblock %}

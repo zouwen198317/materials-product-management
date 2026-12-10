@@ -1,0 +1,82 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ supplier.name }} - 供应商列表{% endblock %}
+
+{% block content %}
+<div class="card">
+  <p style="margin-bottom:8px"><a href="{% url 'supplier_list' %}">供应商列表</a> / {{ supplier.name }}</p>
+  <h2>{{ supplier.name }}{% if supplier.code %}<small style="font-weight:400;color:#6b7280"> {{ supplier.code }}</small>{% endif %}</h2>
+  {% if show_price %}<div class="btn-group no-print"><a class="btn btn-primary" href="{% url 'purchase_list' %}?supplier={{ supplier.pk }}&amp;scope=all&amp;view=item">查看采购物料</a><a class="btn btn-ghost" href="?format=xlsx">导出 Excel</a>{% include 'inventory/_print_button.html' %}</div>{% endif %}
+  {% if purchase_rows %}
+  <h3>采购单（含待采购与已完成）</h3>
+  {% for order,s in purchase_rows %}
+  <details><summary><a href="{% url 'purchase_detail' order.pk %}">{{ order.order_no }}</a> · {{ order.order_date }} · {{ s.receipt }} · {{ s.payment }} · {{ s.invoice }}</summary>
+    <p>采购 ¥{{ s.ordered }} · 已履约 ¥{{ s.fulfilled }} · 已付 ¥{{ s.paid }} · 应付余额 ¥{{ s.owed }} · 已收票 ¥{{ s.invoiced }}</p>
+    {% include 'inventory/purchases/_lines.html' %}
+    {% for move in s.movements %}<p>{{ move.event_date }} · {{ move.get_kind_display }} · {{ move.get_state_display }} · {{ move.line.item }} × {{ move.quantity }} · {{ move.document_no }}</p>{% endfor %}
+    {% for p in order.payments.all %}<p>付款 · {{ p.pay_date }} · ¥{{ p.amount }} · {{ p.method }}</p>{% endfor %}
+    {% for i in order.invoices.all %}<p>发票 · {{ i.invoice_date }} · ¥{{ i.amount }} · {{ i.invoice_no }}</p>{% endfor %}
+  </details>
+  {% endfor %}
+  {% endif %}
+  <div class="summary-panel">
+    <div class="box"><div class="k">联系人</div><div class="v">{{ supplier.contact_person|default:"-" }}</div></div>
+    <div class="box"><div class="k">联系电话</div><div class="v">{{ supplier.phone|default:supplier.mobile|default:"-" }}</div></div>
+    <div class="box"><div class="k">供应物料种类</div><div class="v">{{ item_count }}</div></div>
+    <div class="box"><div class="k">采购入库单</div><div class="v">{{ orders|length }}</div></div>
+    {% if show_price %}<div class="box"><div class="k">采购金额合计</div><div class="v">¥{{ total_amount }}</div></div>{% endif %}
+  </div>
+  <p style="font-size:13px;color:#6b7280;margin:12px 0 18px">以下为历史入库及按物料匹配的历史领用参考，不作为供应商批次归属依据。</p>
+
+  <h2>采购入库记录</h2>
+  {% if orders %}
+  <table>
+    <thead><tr><th>入库日期</th><th>入库单号</th><th>采购单号</th><th>物料名称</th><th>物料规格</th><th class="num">数量</th>{% if show_price %}<th class="num">单价</th><th class="num">金额</th>{% endif %}<th>进料人</th><th>备注</th></tr></thead>
+    <tbody>
+      {% for order in orders %}{% for line in order.lines.all %}
+      <tr>
+        <td>{{ order.inbound_date }}</td>
+        <td><a href="{% url 'inbound_detail' order.pk %}">{{ order.order_no }}</a></td>
+        <td>{{ order.purchase_no|default:"-" }}</td><td>{{ line.item.name }}</td><td>{{ line.item.material_specification|default:"—" }}</td>
+        <td class="num">{{ line.quantity }}</td>
+        {% if show_price %}<td class="num">{% if line.unit_price != None %}¥{{ line.unit_price }}{% else %}—{% endif %}</td><td class="num">{% if line.amount != None %}¥{{ line.amount }}{% else %}—{% endif %}</td>{% endif %}
+        <td>{{ order.operator.get_full_name|default:order.operator.username }}</td><td>{{ line.remark|default:order.note|default:"-" }}</td>
+      </tr>
+      {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty"><p>暂无采购入库记录</p></div>{% endif %}
+
+  <h2 style="margin-top:28px">相关物料领用记录</h2>
+  {% if issues %}
+  <table>
+    <thead><tr><th>领料日期</th><th>物料名称</th><th>物料规格</th><th class="num">数量</th>{% if show_price %}<th class="num">记录单价</th><th class="num">金额</th>{% endif %}<th>项目 / 产品</th><th>设备</th><th>用途 / 事项</th><th>经办人</th><th>领料人</th></tr></thead>
+    <tbody>{% for line in issues %}
+      <tr>
+        <td>{{ line.order.outbound_date }}</td><td>{{ line.item.name }}</td><td>{{ line.item.material_specification|default:"—" }}</td><td class="num">{{ line.quantity }}</td>
+        {% if show_price %}<td class="num">{% if line.unit_price != None %}¥{{ line.unit_price }}{% else %}—{% endif %}</td><td class="num">{% if line.amount != None %}¥{{ line.amount }}{% else %}—{% endif %}</td>{% endif %}
+        <td>{{ line.order.project.name|default:"-" }}</td><td>{{ line.order.device.name|default:"-" }}</td>
+        <td>{{ line.order.usage_note|default:line.remark|default:"-" }}</td>
+        <td>{{ line.operator_display }}</td><td>{{ line.receiver_display }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty"><p>没有该供应商供货物料的项目领用记录</p></div>{% endif %}
+
+  <h2 style="margin-top:28px">相关物料生产领用</h2>
+  {% if assembly_ledgers %}
+  <table>
+    <thead><tr><th>生产日期</th><th>组装单号</th><th>物料名称</th><th>物料规格</th><th class="num">领用数量</th><th>产品名称</th><th>产品规格</th><th>归属项目</th><th>事项</th><th>经办人</th></tr></thead>
+    <tbody>{% for row in assembly_ledgers %}
+      <tr>
+        <td>{% if row.assembly %}{{ row.assembly.assemble_date }}{% else %}{{ row.created_at|date:"Y-m-d" }}{% endif %}</td>
+        <td>{{ row.ref_no|default:"-" }}</td><td>{{ row.item.name }}</td><td>{{ row.item.material_specification|default:"—" }}</td><td class="num">{{ row.used_quantity }}</td>
+        <td>{% if row.assembly %}{{ row.assembly.product.name }}{% else %}组装记录已不存在{% endif %}</td><td>{{ row.assembly.product.material_specification|default:"—" }}</td>
+        <td>{% if row.assembly and row.assembly.project %}{{ row.assembly.project.name }}{% else %}-{% endif %}</td>
+        <td>{% if row.assembly %}{{ row.assembly.note|default:row.note|default:"生产组装" }}{% else %}{{ row.note|default:"生产组装" }}{% endif %}</td>
+        <td>{% if row.assembly %}{{ row.assembly.operator.get_full_name|default:row.assembly.operator.username }}{% else %}{{ row.operator_display }}{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty"><p>没有该供应商供货物料的生产领用记录</p></div>{% endif %}
+</div>
+{% endblock %}

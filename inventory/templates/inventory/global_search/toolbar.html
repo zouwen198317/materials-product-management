@@ -1,0 +1,13 @@
+{% load static %}
+<header class="jbr-site-search no-print">
+  <form class="jbr-search-form" role="search" method="get" action="{{ global_search_url }}"
+        data-suggest="{% url 'global_search_suggestions' %}">
+    <label class="jbr-search-sr" for="jbr-search-keyword">全站搜索</label>
+    <input id="jbr-search-keyword" type="search" name="q" value="{{ search_query }}" placeholder="搜索入口、单据、通知、签核、原料/产品规格"
+           maxlength="80" autocomplete="off" aria-controls="jbr-search-suggestions" aria-keyshortcuts="Control+k Meta+k" required>
+    <button class="btn btn-primary jbr-search-submit" type="submit">搜索</button>
+    <div id="jbr-search-suggestions" class="jbr-search-popover" hidden></div>
+    <div class="jbr-search-sr" id="jbr-search-status" role="status"></div>
+  </form>
+</header>
+<script src="{% static 'factory/global-search.js' %}?v=2" defer></script>

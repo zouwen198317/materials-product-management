@@ -1,0 +1,5 @@
+{% for error in form.non_field_errors %}<p class="msg error" role="alert">{{ error }}</p>{% endfor %}
+<div class="jbr-fields">
+{% for field in form %}<div class="field{% if field.name == 'summary' or field.name == 'note' or field.name == 'remark' or field.name == 'description' %} jbr-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="low" role="alert">{{ error }}</small>{% endfor %}</div>{% endfor %}
+</div>
+{% include 'inventory/_catalog_attribute_datalists.html' %}

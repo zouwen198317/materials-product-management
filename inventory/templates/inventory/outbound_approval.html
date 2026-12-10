@@ -1,0 +1,32 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ record.get_kind_display }}签核 · SQ-{{ record.pk }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ record.get_kind_display }}签核 · SQ-{{ record.pk }}</h2>
+  <p><strong{% if record.status == 'pending' %} class="internal-red"{% endif %}>{{ record.get_status_display }}</strong> · 提交：{{ record.requester }} · 签核人：{{ record.approver }} · {{ record.created_at|date:'Y-m-d H:i' }}</p>
+  {% if sale %}<p><strong>收货客户：</strong>{{ shipping_customer|default:"未登记客户" }}</p>{% endif %}
+  {% for label, value in headers %}<p><strong>{{ label }}：</strong>{{ value }}</p>{% endfor %}
+  <table class="jbr-responsive-table lines-table">
+    <thead><tr><th>物料或产品名称</th><th>物料或产品规格</th>{% if sale %}<th>收货客户</th>{% endif %}<th>数量</th>{% if show_price %}<th>单价</th>{% endif %}<th>备注</th></tr></thead>
+    <tbody>{% for item, line, archive in rows %}<tr>
+      <td data-label="物料或产品名称">{{ item.name }}</td>
+      <td data-label="物料或产品规格">{{ archive.material_specification|default:"—" }}</td>
+      {% if sale %}<td data-label="收货客户">{{ shipping_customer|default:"未登记客户" }}</td>{% endif %}
+      <td data-label="数量">{{ line.quantity }} {{ item.unit }}</td>{% if show_price %}<td data-label="单价">{{ line.unit_price|default_if_none:'—' }}</td>{% endif %}<td data-label="备注">{{ line.remark|default:'—' }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if record.decided_at %}<p>处理时间：{{ record.decided_at|date:'Y-m-d H:i' }} · 意见：{{ record.opinion|default:'—' }}</p>{% endif %}
+  {% if replaces %}<p>来源签核：<a href="{% url 'outbound_approval_detail' replaces.pk %}">SQ-{{ replaces.pk }}</a></p>{% endif %}
+  {% if retry_url %}<div class="jbr-toolbar"><a class="btn btn-primary" href="{{ retry_url }}">{% if replacement %}查看重提记录{% else %}带原单重提{% endif %}</a></div>{% endif %}
+  {% if record.result_id %}<p>出库单据：<a href="{% url detail_route record.result_id %}">{{ record.result_no }}</a></p>{% elif record.result_no %}<p>原出库单据：{{ record.result_no }}</p>{% endif %}
+  {% if can_sign or can_cancel %}
+  <form method="post" class="no-print">{% csrf_token %}{{ form.non_field_errors }}
+    <div class="field">{{ form.opinion.label_tag }}{{ form.opinion }}{{ form.opinion.errors }}</div>
+    <div class="btn-group">
+      {% if can_sign %}<button class="btn btn-primary" name="action" value="approved">批准并出库</button><button class="btn btn-ghost" name="action" value="returned">退回</button>{% endif %}
+      {% if can_cancel %}<button class="btn btn-ghost" name="action" value="cancelled">撤回申请</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+  <p><a href="{% url 'internal_inbox' %}">个人信息平台</a> · <a href="{% url list_route %}">返回单据列表</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "inventory/base.html" %}
+{% block title %}生产 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<style>
+  .production-board{background:#061638;color:#eef5ff;padding:14px;min-height:calc(100vh - 30px);}
+  .pb-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #25406c;padding:2px 4px 14px;margin-bottom:12px;}
+  .pb-head>div{position:absolute;left:50%;transform:translateX(-50%);text-align:center;}
+  .pb-head h1{font-size:24px;color:#fff;}
+  .pb-head p{font-size:12px;color:#a9bfdc;}
+  .pb-head nav{display:flex;flex-wrap:wrap;gap:8px;}
+  .pb-head a{padding:6px 10px;border:1px solid #48658d;border-radius:3px;color:#dcf5ff;text-decoration:none;font-size:12px;}
+  .pb-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:10px;}
+  .pb-kpi{background:linear-gradient(100deg,#172f66,#087d88);padding:10px 14px;min-height:68px;}
+  .pb-kpi span{display:block;color:#d4e5f9;font-size:12px;}
+  .pb-kpi b{display:block;color:#fff;font-size:22px;line-height:1.2;}
+  .pb-grid{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px;}
+  .pb-panel{min-width:0;background:#0b1d48;border:1px solid #1c3766;padding:12px;}
+  .pb-panel h2{font-size:14px;color:#fff;border-bottom:1px solid #203963;padding-bottom:8px;margin-bottom:10px;}
+  .pb-bar{display:grid;grid-template-columns:48px minmax(0,1fr) 72px;align-items:center;gap:9px;margin:8px 0;color:#d8e6fa;font-size:12px;}
+  .pb-bar span{color:#b7c9e3;}
+  .pb-bar i{height:11px;background:linear-gradient(90deg,#3d63b4,#cb2877);display:block;min-width:2px;}
+  .pb-bar b{text-align:right;color:#e4efff;font-weight:500;}
+  .pb-rank{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid #1b3159;color:#dce9fa;font-size:12px;}
+  .pb-rank b{color:#28c6bd;font-weight:600;}
+  .pb-table{width:100%;color:#dce9fa;border-collapse:collapse;font-size:12px;}
+  .pb-table th,.pb-table td{padding:7px 6px;border-bottom:1px solid #1b3159;text-align:left;}
+  .pb-table th{color:#a9bfdc;font-weight:500;}
+  .pb-empty{color:#8198ba;padding:18px 4px;font-size:12px;}
+  .pb-note{font-size:11px;color:#8198ba;margin-top:9px;}
+  body:has(.production-board) .sidebar{display:none;}
+  body:has(.production-board) .main{margin-left:0;}
+  body:has(.production-board) .wrap{padding:0;}
+  .pb-panel:nth-child(3){grid-column:3;grid-row:1/3;}
+  .pb-panel:nth-child(4){grid-column:1/3;}
+  @media(max-width:760px){.pb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.pb-grid{grid-template-columns:1fr;}.pb-panel:nth-child(3),.pb-panel:nth-child(4){grid-column:auto;grid-row:auto;}.pb-head{align-items:flex-start;flex-direction:column;}.pb-head>div{position:static;transform:none;}}
+</style>
+<main class="production-board">
+  <header class="pb-head"><div><p>{{ brand_name }} / 生产部</p><h1>生产看板</h1></div><nav><a href="{% url 'workspace_home' %}">部门工作台</a><a href="{% url 'product_list' %}">产品列表</a><a href="{% url 'assembly_list' %}">生产记录</a></nav></header>
+  <section class="pb-kpis">
+    <div class="pb-kpi"><span>产品种类</span><b>{{ product_count }}</b></div>
+    <div class="pb-kpi"><span>本月生产入库</span><b>{{ month_qty }}</b></div>
+    <div class="pb-kpi"><span>本月生产批次</span><b>{{ month_orders }}</b></div>
+    <div class="pb-kpi"><span>低于安全库存</span><b>{{ low_stock_count }}</b></div>
+  </section>
+  <section class="pb-grid">
+    <section class="pb-panel"><h2>近七日产量</h2>{% for day in production_week %}<div class="pb-bar"><span>{{ day.label }}</span><i style="width:{{ day.percent }}%"></i><b>{{ day.quantity }}</b></div>{% endfor %}</section>
+    <section class="pb-panel"><h2>近30天产品产量排行</h2>{% for product in top_products %}<div class="pb-rank"><span>{{ forloop.counter }}. {{ product.product__name }}</span><b>{{ product.quantity }}</b></div>{% empty %}<p class="pb-empty">暂无已过账生产记录</p>{% endfor %}</section>
+    <section class="pb-panel"><h2>产品库存</h2><table class="pb-table"><thead><tr><th>编码</th><th>产品名称</th><th>产品规格</th><th>现存</th><th>安全库存</th></tr></thead><tbody>{% for product in products|slice:":8" %}<tr><td>{{ product.code }}</td><td>{{ product.name }}</td><td>{{ product.material_specification|default:"—" }}</td><td>{{ product.stock_now }} {{ product.unit }}</td><td>{{ product.min_stock }}</td></tr>{% empty %}<tr><td colspan="5">暂无产品档案</td></tr>{% endfor %}</tbody></table><p class="pb-note">库存与产量取自已过账库存台账和生产入库记录。</p></section>
+    <section class="pb-panel"><h2>最近生产入库</h2>{% for order in recent|slice:":8" %}<div class="pb-rank"><span>{{ order.assemble_date }} · {{ order.product.name }}</span><b>{{ order.quantity }} {{ order.product.unit }}</b></div>{% empty %}<p class="pb-empty">暂无生产入库记录</p>{% endfor %}</section>
+  </section>
+</main>
+{% comment %}
+<div class="stats">
+  <div class="stat"><div class="label">产品（成品）数</div><div class="value">{{ product_count }}</div></div>
+  <div class="stat"><div class="label">已维护配方</div><div class="value">{{ bom_count }}</div></div>
+  <div class="stat"><div class="label">本月组装单</div><div class="value">{{ month_orders }}</div></div>
+  <div class="stat ok"><div class="label">本月生产数量</div><div class="value">{{ month_qty }}</div></div>
+</div>
+
+<div class="btn-group" style="margin-bottom:20px">
+  <a href="{% url 'assembly_create' %}" class="btn btn-primary">+ 登记生产入库</a>
+  <a href="{% url 'product_create' %}" class="btn btn-ghost">+ 新建产品</a>
+  <a href="{% url 'assembly_list' %}" class="btn btn-ghost">全部组装单</a>
+</div>
+
+<div class="card">
+  <h2>成品库存与配方</h2>
+  {% if products %}
+  <table>
+    <thead><tr><th>物料编码</th><th>产品名称</th><th>型号</th><th>单位</th>
+      <th class="num">当前库存</th><th class="num">安全库存</th><th class="num">配方用料项</th><th>配方</th></tr></thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td>{{ p.code }}</td>
+        <td><a href="{% url 'product_detail' p.pk %}" style="color:#2563eb"><strong>{{ p.name }}</strong></a></td>
+        <td>{{ p.material_specification|default:"—" }}</td>
+        <td>{{ p.unit }}</td>
+        <td class="num {% if p.stock_now <= p.min_stock %}low{% endif %}"><strong>{{ p.stock_now }}</strong></td>
+        <td class="num">{{ p.min_stock }}</td>
+        <td class="num">{{ p.bom_lines_cached|length }}</td>
+        <td style="font-size:12px;color:#6b7280">
+          {% for b in p.bom_lines_cached %}{{ b.component.name }}{% if b.component.material_specification %}（{{ b.component.material_specification }}）{% endif %}×{{ b.quantity }}{% if not forloop.last %}，{% endif %}{% empty %}<span style="color:#dc2626">未维护</span>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">🏗️</div><p>还没有成品，先「新建产品」，再为它维护配方</p></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>最近组装单</h2>
+  {% if recent %}
+  <table>
+    <thead><tr><th>组装单号</th><th>日期</th><th>产品名称</th><th>产品规格</th><th class="num">数量</th>
+      <th class="num">单位成本</th><th>经办人</th></tr></thead>
+    <tbody>
+      {% for o in recent %}
+      <tr>
+        <td><a href="{% url 'assembly_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.assemble_date }}</td>
+        <td>{{ o.product.name }}</td><td data-label="产品规格">{{ o.product.material_specification|default:"—" }}</td>
+        <td class="num in">+{{ o.quantity }}</td>
+        {% if show_price %}<td class="num">{{ o.unit_cost|default_if_none:"-" }}</td>{% endif %}
+        <td>{{ o.operator_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">⚙️</div><p>还没有生产入库记录</p></div>
+  {% endif %}
+</div>
+{% endcomment %}
+{% endblock %}

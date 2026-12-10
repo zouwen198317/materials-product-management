@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  {% if factory_admin %}
+    <link rel="stylesheet" href="{% static 'factory/admin-console.css' %}">
+    <style>#footer .admin-logout {margin:10px auto;text-align:center} #footer .admin-logout button {padding:8px 18px;border:1px solid #e4a6a7;border-radius:5px;background:#fff2f2;color:#931f2e;cursor:pointer;font-weight:600}</style>
+  {% elif user.is_authenticated %}
+  <style>
+    {% include "inventory/_sidebar.css.html" %}
+    /* 给后台内容让位，避免被固定侧栏盖住 */
+    body { padding-left:200px; }
+    #container { min-width:0; }
+    /* 后台自带的“应用列表”折叠侧栏与全站导航功能重复，隐藏之（页面功能不受影响） */
+    #nav-sidebar, .toggle-nav-sidebar { display:none !important; }
+    @media (max-width:900px) {
+      body { padding-left:0; }
+    }
+    @media print {
+      body { padding-left:0; }
+    }
+  </style>
+  {% endif %}
+{% endblock %}
+
+{% block nav-global %}
+  {% if not factory_admin and user.is_authenticated %}{% include "inventory/_sidebar.html" %}{% endif %}
+{% endblock %}
+
+{% block userlinks %}
+  {% if factory_admin %}
+    <a class="jbr-admin-workspace-link" href="{% url 'workspace_home' %}">返回工作台</a>
+    {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">修改密码</a> / {% endif %}
+    <form id="logout-form" method="post" action="{% url 'accounts_logout' %}">
+      {% csrf_token %}<button type="submit">退出</button>
+    </form>
+    {% include "admin/color_theme_toggle.html" %}
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
+{% block footer %}
+  {% if factory_admin and user.is_authenticated %}
+    <div id="footer">
+      <form class="admin-logout" method="post" action="{% url 'accounts_logout' %}">
+        {% csrf_token %}<button type="submit">退出系统</button>
+      </form>
+    </div>
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}

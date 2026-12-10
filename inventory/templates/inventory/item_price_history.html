@@ -1,0 +1,30 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}{{ item.name }}单价历史 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="form-actions" style="margin-top:0;margin-bottom:12px">
+    <a href="{% url 'dashboard' %}" class="btn btn-ghost">返回原料列表</a>
+    {% if user.can_manage_items and user.can_view_purchase_price %}<a href="{% url 'item_edit' item.pk %}" class="btn btn-primary">编辑原料参考价 / 盘点库存</a>{% endif %}
+  </div>
+  <h2>原料：{{ item.code }} {{ item.name }} · 单价历史</h2>
+  <dl>
+    <dt>原料分类</dt><dd>{{ item.category }}</dd>
+    <dt>型号 / 品牌</dt><dd>{{ item.model_no|default:'—' }} / {{ item.brand|default:'—' }}</dd>
+    <dt>当前库存 / 安全库存</dt><dd>{{ item.current_stock }} / {{ item.min_stock }} {{ item.unit }}</dd>
+    <dt>默认供应商 / 状态</dt><dd>{{ item.supplier.name|default:'—' }} / {{ item.is_active|yesno:'启用,停用' }}</dd>
+    {% if item.spec %}<dt>技术参数</dt><dd>{{ item.spec|linebreaksbr }}</dd>{% endif %}
+    {% if item.note %}<dt>备注</dt><dd>{{ item.note|linebreaksbr }}</dd>{% endif %}
+  </dl>
+  <p>当前原料参考价：{% if item.purchase_price != None %}{{ item.purchase_price|cny }}{% else %}未设置{% endif %}，日期 {{ item.purchase_price_date|default:"-" }}</p>
+  <h2 style="margin-top:22px">最近五个不同价格</h2>
+  {% if recent_prices %}<table><thead><tr><th>生效日期</th><th>单价</th><th>来源</th><th>说明</th></tr></thead><tbody>
+    {% for e in recent_prices %}<tr><td>{{ e.effective_date }}</td><td class="num">{{ e.unit_price|cny }}</td><td>{{ e.get_source_display }}</td><td>{% if e.order_no %}入库单 {{ e.order_no }}{% if e.supplier_name %} · {{ e.supplier_name }}{% endif %}{% else %}{{ e.note|default:"手工参考价" }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<div class="empty"><p>还没有价格记录</p></div>{% endif %}
+  <h2 style="margin-top:22px">完整价格变更记录</h2>
+  {% if events %}<table><thead><tr><th>日期</th><th>单价</th><th>来源</th><th>状态</th><th>供应商 / 单据</th><th>修改人</th><th>说明</th></tr></thead><tbody>
+    {% for e in events %}<tr><td>{{ e.effective_date }}</td><td class="num">{{ e.unit_price|cny }}</td><td>{{ e.get_source_display }}</td><td>{% if e.active %}当前有效{% else %}已作废 / 不参与当前参考价{% endif %}</td><td>{% if e.order_no %}{{ e.supplier_name }} {{ e.order_no }}{% else %}-{% endif %}</td><td>{{ e.changed_by_name }}</td><td>{{ e.note|default:"-" }}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<div class="empty"><p>还没有价格记录</p></div>{% endif %}
+</div>
+{% endblock %}

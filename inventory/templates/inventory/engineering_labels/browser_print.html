@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>直接打印标签 #{{ job.pk }}</title>
+  <style>
+    @page { size: {{ size_mm }}mm {{ size_mm }}mm; margin: 0; }
+    html, body { margin: 0; }
+    .label { display: block; width: {{ size_mm }}mm; height: {{ size_mm }}mm; }
+    @media screen {
+      body { background: #f3f5f6; color: #20262d; font: 16px system-ui, sans-serif; padding: 16px; }
+      .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+      .toolbar button, .toolbar a { padding: 8px 12px; border-radius: 6px; font: inherit; }
+      .toolbar button { color: white; background: #2563eb; border: 1px solid #2563eb; cursor: pointer; }
+      .toolbar button:disabled { opacity: .6; cursor: default; }
+      .toolbar a { color: #374151; background: white; border: 1px solid #d1d5db; text-decoration: none; }
+      .label { max-width: 100%; height: auto; aspect-ratio: 1; outline: 1px solid #d1d5db; }
+    }
+    @media print {
+      html, body { width: {{ size_mm }}mm; height: {{ size_mm }}mm; overflow: hidden; }
+      .toolbar, #print-error { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" id="print-label" disabled>{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='print' only %}打印标签</button>
+    <a href="{% url 'engineering_label_print_detail' job.pk %}">返回打印记录</a>
+  </div>
+  <p id="print-error" role="alert" hidden>标签图片加载失败，请返回打印记录后重试。</p>
+  <img class="label" id="label" src="{% url 'engineering_label_print_image' job.pk %}" alt="{{ size_mm }} × {{ size_mm }} mm 标签">
+  <script>
+    const label = document.getElementById('label');
+    const button = document.getElementById('print-label');
+    function printLabel() { window.print(); }
+    button.addEventListener('click', printLabel);
+    label.decode().then(() => {
+      button.disabled = false;
+      printLabel();
+    }, () => {
+      document.getElementById('print-error').hidden = false;
+    });
+  </script>
+</body>
+</html>

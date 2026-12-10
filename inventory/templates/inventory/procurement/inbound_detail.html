@@ -1,0 +1,147 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}物料入库单 {{ order.order_no }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>物料入库单 <span style="color:#2563eb">{{ order.order_no }}</span>
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:10px">采购收货入库</span>
+    <span style="float:right">{% include "inventory/_print_button.html" %}</span>
+  </h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">供应商</div><div class="v" style="font-size:16px">{{ order.supplier.name|default:"-" }}</div>
+      {% if order.supplier %}<div style="font-size:12px;color:#6b7280">{{ order.supplier.contact_summary }}</div>{% endif %}</div>
+    <div class="box"><div class="k">入库日期</div><div class="v" style="font-size:16px">{{ order.inbound_date }}</div></div>
+    <div class="box"><div class="k">采购单号 / 送货单号</div><div class="v" style="font-size:16px">{{ order.purchase_no|default:"-" }} / {{ order.receipt_no|default:"-" }}</div></div>
+    <div class="box"><div class="k">本批数量{% if show_price %} / 金额{% endif %}</div><div class="v">{{ order.total_qty }}{% if show_price %} / {{ order.total_amount|cny }}{% endif %}</div></div>
+    <div class="box"><div class="k">经办人</div><div class="v" style="font-size:16px">{{ order.operator_display }}</div></div>
+  </div>
+
+  {% if show_supplier_returns %}<div class="jbr-toolbar"><a class="btn btn-ghost" href="{% url 'table_page' 'supplier-returns' %}?receipt={{ order.pk }}">关联供应商退货</a></div>{% endif %}
+
+  <table>
+    <thead><tr><th>物料编码</th><th>物料名称</th><th>物料规格</th><th class="num">数量</th>
+      {% if show_price %}<th class="num">单价</th><th class="num">金额</th>{% endif %}<th>备注</th>{% if can_create_supplier_return %}<th>退货</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for l in lines %}
+      <tr>
+        <td>{{ l.item.code }}</td><td>{{ l.item.name }}</td><td>{{ l.item.material_specification|default:"—" }}</td>
+        <td class="num in">+{{ l.quantity }}</td>
+        {% if show_price %}<td class="num">{{ l.unit_price|cny }}</td>
+        <td class="num">{{ l.amount|cny }}</td>{% endif %}
+        <td>{{ l.remark|default:"-" }}</td>
+        {% if can_create_supplier_return %}<td>{% if l.item.kind == 'purchased' %}<a href="{% url 'supplier_return_create' %}?receipt_line={{ l.pk }}">新建退货单</a>{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if order.note %}<p style="margin-top:14px;color:#6b7280">备注：{{ order.note }}</p>{% endif %}
+
+  {% if purchase_move %}
+  <div class="form-actions"><a href="{% url 'inbound_list' %}" class="btn btn-ghost">返回列表</a>
+  {% if purchase_move.state == 'posted' %}{% include 'accounts/internal/linked_notice_button.html' with source_kind='purchase_receipt' source_id=purchase_move.pk %}{% endif %}
+  {% if purchase_stats %}<a href="{% url 'purchase_detail' purchase_move.line.order_id %}" class="btn btn-primary">原采购单 {{ order.purchase_no }}</a>{% endif %}
+  {% if user.is_admin_role and not has_supplier_returns %}<a href="{% url 'purchase_move_void' purchase_move.pk %}" class="btn btn-danger">冲销入库并退回待入库</a>{% endif %}</div>
+  {% if purchase_stats %}<p>整单：{{ purchase_stats.payment }} · 已付 ¥{{ purchase_stats.paid }} · 履约应付余额 ¥{{ purchase_stats.owed }} · {{ purchase_stats.invoice }}</p>{% endif %}
+  {% else %}
+  <div class="form-actions">
+    <a href="{% url 'inbound_edit' order.pk %}" class="btn btn-primary">编辑单据（含明细与价格）</a>
+    <a href="{% url 'inbound_list' %}" class="btn btn-ghost">返回列表</a>
+    {% if user.can_delete and not has_supplier_returns %}
+      <form method="post" action="{% url 'inbound_delete' order.pk %}"
+            style="display:inline;margin-left:auto"
+            onsubmit="return confirm('确定删除入库单 {{ order.order_no }}？\n库存会自动冲回（记一笔「入库单作废」流水），单据明细一并删除。')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">删除这张入库单</button>
+      </form>
+    {% endif %}
+  </div>
+  <p style="margin-top:12px;font-size:12px;color:#9ca3af">
+    单价、备注可随时修改，库存不受影响；修改数量会按差额补一笔「入库更正」流水，
+    原来的入库流水保持不动，对账记录仍完整。
+  </p>
+  {% endif %}
+</div>
+
+{% if user.can_view_purchase_price and not purchase_move %}
+<div class="card">
+  <h2>付款给供应商
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">应付账款</span>
+  </h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">本单应付</div>
+      <div class="v">{{ order.total_amount|cny }}</div></div>
+    <div class="box"><div class="k">已付</div>
+      <div class="v" style="color:#059669">{{ order.paid_amount|cny }}</div></div>
+    <div class="box"><div class="k">还欠</div>
+      <div class="v" style="color:{% if order.unpaid_amount > 0 %}#dc2626{% else %}#111827{% endif %}">{{ order.unpaid_amount|cny }}</div></div>
+    <div class="box"><div class="k">付款状态</div>
+      <div class="v" style="font-size:16px">
+        {% if order.payment_status == 'paid' %}<span class="badge ok">已付清</span>
+        {% elif order.payment_status == 'partial' %}<span class="badge adjust">部分付款</span>
+        {% elif order.payment_status == 'unpaid' %}<span class="badge low">未付款</span>
+        {% else %}<span style="color:#9ca3af">单据没有金额</span>{% endif %}
+      </div></div>
+    <div class="box"><div class="k">约定付款日</div>
+      <div class="v" style="font-size:16px">
+        {% if order.due_date %}
+          {{ order.due_date }}
+          {% if order.is_overdue %}
+            <div><span class="badge low">已逾期 {{ order.overdue_days }} 天</span></div>
+          {% endif %}
+        {% else %}<span style="color:#9ca3af">未约定</span>{% endif %}
+      </div></div>
+  </div>
+
+  <div class="btn-group" style="margin-bottom:16px">
+    {% if order.unpaid_amount > 0 %}
+      <a href="{% url 'payment_create' order.pk %}?next={{ request.path|urlencode }}" class="btn btn-primary">登记付款</a>
+    {% endif %}
+    {% if order.supplier_id %}
+      <a href="{% url 'payable_detail' order.supplier_id %}" class="btn btn-ghost">看这家供应商的全部货款</a>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{% url 'inbound_due_update' order.pk %}"
+        style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <div class="field">
+      <label>约定哪天付款给供应商</label>
+      <input type="date" name="due_date" value="{{ order.due_date|date:'Y-m-d' }}">
+    </div>
+    <button type="submit" class="btn btn-ghost btn-sm">保存约定日期</button>
+    <span style="font-size:12px;color:#9ca3af">留空表示还没约定；到了这天还没付清会标红提醒</span>
+  </form>
+
+  {% if payments %}
+  <h2 style="margin-top:20px">付款记录</h2>
+  <table>
+    <thead><tr><th>付款日期</th><th class="num">金额</th><th>方式</th>
+      <th>备注</th><th>登记人</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for p in payments %}
+      <tr>
+        <td>{{ p.pay_date }}</td>
+        <td class="num in">{{ p.amount|cny }}</td>
+        <td>{{ p.method|default:"-" }}</td>
+        <td>{{ p.note|default:"-" }}</td>
+        <td>{{ p.operator_display }}</td>
+        <td>
+          <form method="post" action="{% url 'payment_delete' p.pk %}" style="display:inline"
+                onsubmit="return confirm('确定删除这笔 ¥{{ p.amount }} 的付款记录？\n删除后本单会重新变成未付/部分付款。')">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="link danger">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af;font-size:13px">还没有付款记录</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

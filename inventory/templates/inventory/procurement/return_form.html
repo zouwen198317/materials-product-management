@@ -1,0 +1,11 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{% if record %}编辑{% else %}新建{% endif %}退货单 - {{ brand_name }}{% endblock %}
+{% block content %}<div class="card">
+  <h2>{% if record %}编辑退货单 {{ record.reference }}{% else %}新建退货单{% endif %}</h2>
+  <form method="post">{% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="msg error" role="alert">{{ error }}</p>{% endfor %}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <div class="jbr-fields">{% for field in form.visible_fields %}<div class="field{% if field.name == 'receipt_line' or field.name == 'note' %} jbr-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">保存草稿</button><a class="btn btn-ghost" href="{% if record %}{% url 'supplier_return_detail' record.pk %}{% else %}{{ url }}{% endif %}">取消</a></div>
+  </form>
+</div>{% endblock %}

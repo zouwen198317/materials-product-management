@@ -1,0 +1,42 @@
+{% extends "inventory/base.html" %}
+{% block title %}组装单 {{ order.order_no }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>组装单 <span style="color:#2563eb">{{ order.order_no }}</span><span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">成品</div><div class="v" style="font-size:16px">{{ order.product.code }} {{ order.product.name }}</div></div>
+    <div class="box"><div class="k">生产数量</div><div class="v" style="color:#059669">+{{ order.quantity }} {{ order.product.unit }}</div></div>
+    <div class="box"><div class="k">生产日期</div><div class="v" style="font-size:16px">{{ order.assemble_date }}</div></div>
+    {% if show_price %}<div class="box"><div class="k">单位成本</div><div class="v" style="font-size:16px">{{ order.unit_cost|default_if_none:"-" }}</div></div>{% endif %}
+    <div class="box"><div class="k">经办人</div><div class="v" style="font-size:16px">{{ order.operator_display }}</div></div>
+  </div>
+
+  <h2>按配方扣减的原料（生产领料）</h2>
+  <table>
+    <thead><tr><th>原料名称</th><th>原料规格</th><th class="num">单件用量</th><th class="num">本次扣减</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.component.code }} {{ r.component.name }}</td><td data-label="原料规格">{{ r.component.material_specification|default:"—" }}</td><td data-label="原料规格">{{ r.component.material_specification|default:"—" }}</td>
+        <td class="num">{{ r.per_unit }}</td>
+        <td class="num out">-{{ r.required }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if order.note %}<p style="margin-top:14px;color:#6b7280">备注：{{ order.note }}</p>{% endif %}
+  <div class="form-actions">
+    <a href="{% url 'assembly_list' %}" class="btn btn-ghost">返回列表</a>
+    <a href="/admin/inventory/stockledger/?q={{ order.order_no }}" class="btn btn-ghost">查看对应库存流水</a>
+    {% if user.can_delete %}
+      <form method="post" action="{% url 'assembly_delete' order.pk %}"
+            style="display:inline;margin-left:auto"
+            onsubmit="return confirm('确定删除组装单 {{ order.order_no }}？\n成品和原料库存都会冲回。')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">删除这张组装单</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

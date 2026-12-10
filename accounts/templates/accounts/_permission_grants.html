@@ -1,0 +1,12 @@
+<fieldset style="grid-column:1/-1;min-width:0;margin:0;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px">
+  <legend style="font-weight:600;padding:0 4px">{{ field.label }}</legend>
+  {{ field.errors }}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 220px),1fr));gap:7px 12px">
+    {% for choice in field %}
+      <label for="{{ choice.id_for_label }}" style="display:flex;align-items:center;gap:7px;margin:0">
+        {{ choice.tag }}
+        <span{% if forloop.last %} style="font-weight:600;color:#931f2e"{% endif %}>{{ choice.choice_label }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</fieldset>

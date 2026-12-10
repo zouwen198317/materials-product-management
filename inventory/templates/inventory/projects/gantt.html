@@ -1,0 +1,178 @@
+{% extends "inventory/base.html" %}
+{% block title %}项目甘特图 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<style>
+  .gantt { border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; background:#fff; }
+  .gantt-head, .gantt-row { display:flex; align-items:stretch; }
+  .gantt-head { background:#f9fafb; border-bottom:2px solid #e5e7eb;
+                font-size:12px; font-weight:600; color:#374151; }
+  .gantt-name {
+    flex:0 0 230px; width:230px; padding:8px 12px;
+    border-right:1px solid #e5e7eb; overflow:hidden;
+    white-space:nowrap; text-overflow:ellipsis;
+  }
+  .gantt-row { border-bottom:1px solid #f3f4f6; }
+  .gantt-row:hover { background:#fafbfc; }
+  .gantt-row .gantt-name { font-weight:500; color:#111827; font-size:13px;
+                           display:flex; flex-direction:column; justify-content:center; }
+  .gantt-row .gantt-name .sub { font-size:11px; color:#9ca3af; font-weight:400; }
+  .gantt-track { flex:1; position:relative; min-height:42px; }
+  .gantt-head .gantt-track { display:flex; }
+  .gantt-seg {
+    display:flex; align-items:center; justify-content:center;
+    border-right:1px solid #e5e7eb; font-size:11px; color:#6b7280;
+    font-weight:400; overflow:hidden; white-space:nowrap;
+  }
+  .gantt-bar {
+    position:absolute; top:50%; transform:translateY(-50%); height:22px;
+    border-radius:5px; background:#93c5fd; box-shadow:0 1px 2px rgba(0,0,0,.12);
+    display:flex; align-items:center; overflow:hidden; cursor:pointer;
+    min-width:4px; transition:.15s;
+  }
+  .gantt-bar:hover { box-shadow:0 3px 10px rgba(0,0,0,.2); z-index:5; }
+  .gantt-bar .fill {
+    position:absolute; left:0; top:0; bottom:0; background:#2563eb; opacity:.85;
+  }
+  .gantt-bar .txt {
+    position:relative; z-index:1; font-size:11px; color:#fff;
+    padding:0 6px; white-space:nowrap; font-weight:500;
+  }
+  .gantt-bar.st-done { background:#a7f3d0; }
+  .gantt-bar.st-done .fill { background:#059669; }
+  .gantt-bar.st-abnormal { background:#fecaca; }
+  .gantt-bar.st-abnormal .fill { background:#dc2626; }
+  .gantt-bar.st-paused { background:#fde68a; }
+  .gantt-bar.st-paused .fill { background:#f59e0b; }
+  .gantt-bar.st-todo { background:#e5e7eb; }
+  .gantt-bar.st-todo .fill { background:#9ca3af; }
+  .gantt-bar.late { outline:2px solid #dc2626; outline-offset:1px; }
+  .gantt-milestone {
+    position:absolute; top:50%; width:14px; height:14px; margin-top:-7px;
+    margin-left:-7px; background:#7c3aed; transform:rotate(45deg);
+    box-shadow:0 1px 3px rgba(0,0,0,.25); cursor:pointer;
+  }
+  .gantt-today {
+    position:absolute; top:0; bottom:0; width:2px; background:#dc2626;
+    opacity:.65; z-index:3; pointer-events:none;
+  }
+  .gantt-today-label {
+    position:absolute; top:2px; font-size:10px; color:#dc2626;
+    transform:translateX(-50%); white-space:nowrap; font-weight:600;
+  }
+  .legend { display:flex; gap:18px; font-size:12px; color:#6b7280; margin-top:14px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px;
+              margin-right:5px; vertical-align:-2px; }
+</style>
+
+<div class="card">
+  <h2>项目甘特图
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      {{ t_start }} ~ {{ t_end }}　共 {{ total_days }} 天</span>
+  </h2>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>档案类型</label>
+      <select name="kind">
+        <option value="">全部类型</option>
+        {% for k, label in kind_options %}
+          <option value="{{ k }}" {% if selected_kind == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>时间刻度</label>
+      <select name="scale">
+        <option value="month" {% if scale == 'month' %}selected{% endif %}>按月</option>
+        <option value="week" {% if scale == 'week' %}selected{% endif %}>按周</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>显示归档</label>
+      <select name="archived">
+        <option value="">不显示</option>
+        <option value="1" {% if show_archived %}selected{% endif %}>显示</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">刷新</button>
+    <a href="{% url 'project_gantt' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="{% url 'project_board' %}" class="btn btn-ghost btn-sm">看板视图</a>
+      <a href="{% url 'project_list' %}" class="btn btn-ghost btn-sm">列表视图</a>
+    </div>
+  </form>
+
+  {% if bars %}
+  <div class="gantt">
+    <div class="gantt-head">
+      <div class="gantt-name">档案</div>
+      <div class="gantt-track">
+        {% for seg_start, days, label in segments %}
+          <div class="gantt-seg" style="flex:{{ days }} 0 0">{{ label }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% for b in bars %}
+    <div class="gantt-row">
+      <div class="gantt-name" title="{{ b.project.code }} {{ b.project.name }}">
+        <span><a href="{% url 'project_detail' b.project.pk %}" style="color:#111827;text-decoration:none">{{ b.project.name }}</a></span>
+        <span class="sub">
+          <span class="badge kind-{{ b.project.kind }}" style="font-size:10px">{{ b.project.get_kind_display }}</span>
+          {{ b.manager_name }}
+        </span>
+      </div>
+      <div class="gantt-track">
+        {% if today_visible %}<div class="gantt-today" style="left:{{ today_left }}%"></div>{% endif %}
+
+        {% if b.no_date %}
+          <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#dc2626">
+            未填开始日期
+          </span>
+        {% elif b.outside %}
+          <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;color:#9ca3af">
+            {{ b.start }} ~ {{ b.end }}（不在当前时间范围）
+          </span>
+        {% elif b.project.is_milestone %}
+          <div class="gantt-milestone" style="left:{{ b.left }}%"
+               title="{{ b.project.name }} 里程碑 {{ b.start }}"></div>
+          <span style="position:absolute;left:calc({{ b.left }}% + 12px);top:50%;transform:translateY(-50%);font-size:11px;color:#6b7280">
+            {{ b.start|date:"m-d" }}
+          </span>
+        {% else %}
+          <div class="gantt-bar st-{{ b.project.status }} {% if b.late %}late{% endif %}"
+               style="left:{{ b.left }}%; width:{{ b.width }}%"
+               title="{{ b.project.name }}&#10;{{ b.start }} ~ {{ b.end }}（{{ b.days }} 天）&#10;进度 {{ b.project.progress }}%">
+            <div class="fill" style="width:{{ b.project.progress }}%"></div>
+            <span class="txt">{{ b.project.progress }}%</span>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="legend">
+    <span><i style="background:#9ca3af"></i>等待做</span>
+    <span><i style="background:#2563eb"></i>进行中</span>
+    <span><i style="background:#dc2626"></i>异常</span>
+    <span><i style="background:#f59e0b"></i>暂停</span>
+    <span><i style="background:#059669"></i>已完成</span>
+    <span><i style="background:#7c3aed;transform:rotate(45deg);border-radius:1px"></i>里程碑</span>
+    <span><i style="background:#dc2626;width:2px;height:14px"></i>今天</span>
+    <span style="color:#dc2626">红框 = 已过结束日期但未完成</span>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="icon">📊</div>
+    <p>还没有档案</p>
+    {% if user.can_manage_projects %}
+      <p style="margin-top:12px;font-size:13px">
+        <a href="{% url 'project_create' %}">新建档案</a>并填上开始/结束日期，甘特图就有了
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

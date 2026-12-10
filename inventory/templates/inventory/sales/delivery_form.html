@@ -1,0 +1,56 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  {% if retry %}<p>来源签核：<a href="{% url 'outbound_approval_detail' retry.pk %}">SQ-{{ retry.pk }}</a></p>{% endif %}
+  <form method="post" data-delivery-form>
+    {% csrf_token %}
+    {{ formset.management_form }}
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="field">
+          <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+          {{ field }}
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+          {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      {% include 'inventory/_outbound_approval_choice.html' %}
+    </div>
+    {% for e in form.non_field_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+    {% for e in formset.non_form_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+
+    <h2 style="margin-top:26px">送货明细</h2>
+    <p><strong>收货客户：</strong><strong data-delivery-customer aria-live="polite">{{ shipping_customer.name|default:"尚未选择" }}</strong></p>
+    <table class="lines-table">
+      <thead><tr><th style="width:28%">产品名称</th><th>产品规格</th><th>收货客户</th><th style="width:12%">数量 *</th>
+        <th style="width:14%">单价 *</th><th style="width:12%">金额</th><th>备注</th><th style="min-width:130px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">+ 添加产品</button></th></tr></thead>
+      <tbody class="lines-body" id="lines-body">
+        {% for f in formset %}
+        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}">
+          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td data-material-spec>—</td>
+          <td data-delivery-customer>{{ shipping_customer.name|default:"尚未选择" }}</td>
+          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td class="line-total"></td>
+          <td>{{ f.remark }}</td>
+          <td>
+            {{ f.id }}{% if f.instance.pk %}{{ f.DELETE }}{% endif %}
+            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="totals">明细合计：<b id="lines-sum">0.00</b>　应收 = 明细合计 − 折扣</div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% if retry %}重新提交签核{% elif approval_form %}提交送货签核{% else %}保存送货单（扣减库存）{% endif %}</button>
+      <a href="{% url 'delivery_list' %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

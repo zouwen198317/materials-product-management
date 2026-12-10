@@ -1,0 +1,129 @@
+{% extends "inventory/base.html" %}
+{% block title %}供应商货款 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat">
+    <div class="label">累计采购金额</div>
+    <div class="value">¥{{ totals.total }}</div>
+  </div>
+  <div class="stat ok">
+    <div class="label">已付金额</div>
+    <div class="value">¥{{ totals.paid }}</div>
+  </div>
+  <div class="stat {% if totals.unpaid > 0 %}warn{% endif %}">
+    <div class="label">还欠供应商</div>
+    <div class="value">¥{{ totals.unpaid }}</div>
+  </div>
+  <div class="stat {% if totals.overdue > 0 %}warn{% endif %}">
+    <div class="label">逾期未付</div>
+    <div class="value">¥{{ totals.overdue }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">供应商 / 未付清单据</div>
+    <div class="value">{{ totals.supplier_count }} / {{ totals.unpaid_count }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>供应商货款
+    <span style="float:right">{% include "inventory/_print_button.html" %}</span>
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      按供应商归总：买了什么料、多少钱、付了没、用在哪</span>
+  </h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    这些数字全部由「物料入库」和「付款记录」自动归总，不用另外录一遍。
+    点供应商名称进去看明细：每张入库单的料、单价、付款情况，以及这些料用到了哪些项目。
+  </p>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="供应商名称 / 简称 / 联系人">
+    </div>
+    <div class="field">
+      <label>只看</label>
+      <select name="unpaid">
+        <option value="">全部供应商</option>
+        <option value="1" {% if only_unpaid %}selected{% endif %}>只欠款的</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'payable_list' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="{% url 'payable_export' %}" class="btn btn-ghost btn-sm">导出汇总 Excel</a>
+    </div>
+  </form>
+
+  {% if rows %}
+  <table>
+    <thead><tr>
+      <th>供应商</th><th>联系人</th><th>付款条件</th>
+      <th class="num">入库单</th><th class="num">采购金额</th>
+      <th class="num">已付</th><th class="num">未付</th>
+      <th class="num">未付清单数</th><th>最近约定付款日</th><th>操作</th>
+    </tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>
+          <a href="{% url 'payable_detail' r.supplier.pk %}" style="color:#2563eb">
+            <strong>{{ r.supplier.name }}</strong></a>
+          {% if r.supplier.short_name %}<br><span style="color:#9ca3af;font-size:11px">{{ r.supplier.short_name }}</span>{% endif %}
+        </td>
+        <td>{{ r.supplier.contact_summary }}</td>
+        <td>{{ r.supplier.payment_terms|default:"-" }}</td>
+        <td class="num">{{ r.order_count }}</td>
+        <td class="num">¥{{ r.total }}</td>
+        <td class="num in">¥{{ r.paid }}</td>
+        <td class="num {% if r.unpaid > 0 %}out{% endif %}">¥{{ r.unpaid }}</td>
+        <td class="num">
+          {% if r.unpaid_count %}{{ r.unpaid_count }}{% else %}-{% endif %}
+          {% if r.overdue_count %}
+            <br><span class="badge low">逾期 {{ r.overdue_count }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if r.next_due %}
+            {{ r.next_due }}
+            {% if r.overdue_amount > 0 %}
+              <br><span style="color:#dc2626;font-size:11px">逾期 ¥{{ r.overdue_amount }}</span>
+            {% endif %}
+          {% else %}-{% endif %}
+        </td>
+        <td><div class="act">
+          <a href="{% url 'payable_detail' r.supplier.pk %}">明细</a>
+          {% if r.supplier.payment_terms %}
+            · <span style="color:#9ca3af;font-size:12px">{{ r.supplier.payment_terms }}</span>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="3" style="text-align:right">合计</th>
+        <th class="num">{{ totals.supplier_count }} 家</th>
+        <th class="num">¥{{ totals.total }}</th>
+        <th class="num">¥{{ totals.paid }}</th>
+        <th class="num">¥{{ totals.unpaid }}</th>
+        <th colspan="3"></th>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <div class="empty">
+    <div class="icon">💰</div>
+    {% if keyword or only_unpaid %}
+      <p>没有符合条件的供应商</p>
+      <p style="margin-top:12px;font-size:13px"><a href="{% url 'payable_list' %}">清除筛选条件</a></p>
+    {% else %}
+      <p>还没有供应商货款记录</p>
+      <p style="margin-top:12px;font-size:13px">
+        录入「物料入库」后，这里会自动汇总出每家供应商的采购金额和欠款情况
+      </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends 'inventory/base.html' %}
+{% load static %}
+{% block title %}{% if job %}更正打印记录{% elif label %}编辑标签{% else %}新建标签{% endif %} - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .label-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,320px);gap:22px;align-items:start}
+  .label-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+  .label-editor .field{min-width:0;margin:0}
+  .label-editor .field input{width:100%;min-width:0}
+  .label-editor .field textarea{width:100%;min-width:0}
+  .label-editor [data-label-choice][hidden]{display:none}
+  .label-select-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+  .label-picker{position:fixed;inset:0;margin:auto;width:min(520px,calc(100vw - 24px));max-height:85vh;max-height:85dvh;padding:16px;border:1px solid #cbd5e1;border-radius:8px;color:#111827;background:#fff;overflow:auto}
+  .label-picker::backdrop{background:rgb(15 23 42 / 48%)}
+  .label-picker header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .label-picker h3{margin:0}
+  .label-option-list{display:grid;gap:4px;margin-top:4px}
+  .label-option-list button{display:block;width:100%;padding:7px 10px;border:1px solid #d8e0e5;border-radius:5px;background:#fff;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+  .label-option-list button:hover,.label-option-list button:focus-visible{background:#eef6ff;border-color:#94b8da}
+  .label-option-list small{display:block;color:#475569}
+  .label-editor .span-row{grid-column:1/-1}
+  .label-preview{background:#f0f2f5;padding:12px;min-width:0}
+  .label-preview header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .label-sheet{display:grid;place-items:center;width:100%;max-width:296px;aspect-ratio:1;background:#fff;border:1px solid #cbd5e1;color:#475569;margin:auto}
+  .label-sheet img{display:block;width:100%;height:100%;object-fit:contain}
+  @media(max-width:760px){.label-layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="card">
+  <h2>{% if job %}更正打印记录 #{{ job.pk }}{% elif label %}编辑标签{% else %}新建标签{% endif %}</h2>
+  <div class="label-layout">
+    <form class="label-editor" method="post" data-label-editor data-choice-url="{% url 'engineering_label_choices' %}">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="span-row msg error">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="span-row"><button type="button" class="btn btn-ghost" data-label-choice="record" data-choice-title="从档案带入" hidden>从产品 / 原料档案带入</button></div>
+      {% for field in form %}<div class="field{% if field.name == 'specification' or field.name == 'conductivity' or field.name == 'correction_reason' %} span-row{% endif %}">
+        {{ field.label_tag }}
+        {% if field.name in pick_fields %}<div class="label-select-line">{{ field }}<button type="button" class="btn btn-ghost" data-label-choice="{{ field.name }}" data-choice-title="选择{{ field.label }}" aria-label="选择{{ field.label }}" hidden>选择</button></div>{% else %}{{ field }}{% endif %}
+        {{ field.errors }}
+      </div>{% endfor %}
+      <div class="span-row jbr-toolbar">
+        {% if job %}
+          <button class="btn btn-primary">保存更正</button>
+          <a class="btn btn-ghost" href="{% url 'engineering_label_print_detail' job.pk %}">取消</a>
+        {% else %}
+          <button class="btn btn-primary" name="action" value="save">保存标签</button>
+          <button class="btn btn-ghost" name="action" value="preview">预览</button>
+          <a class="btn btn-ghost" href="{% url 'engineering_label_list' %}">返回标签列表</a>
+          {% if label and user.can_delete %}<a class="low" href="{% url 'engineering_label_delete' label.pk %}">删除标签</a>{% endif %}
+        {% endif %}
+      </div>
+    </form>
+    <div class="label-preview">
+      <header><strong>{% if job %}原打印图片{% else %}标签预览{% endif %}</strong><span>60 × 60 mm</span></header>
+      <div class="label-sheet" data-label-sheet>
+        {% if job %}<img src="{% url 'engineering_label_print_image' job.pk %}" alt="原打印图片">{% elif preview %}<img src="data:image/png;base64,{{ preview }}" alt="60 × 60 mm 标签预览">{% else %}<span>暂无预览</span>{% endif %}
+      </div>
+      {% if label %}<form method="post" action="{% url 'engineering_label_print' label.pk %}" style="margin-top:10px">
+        {% csrf_token %}<button class="btn btn-ghost">打印已保存版本</button>
+      </form>{% endif %}
+    </div>
+  </div>
+</section>
+<dialog class="label-picker" data-label-picker aria-labelledby="label-picker-title">
+  <header><h3 id="label-picker-title"></h3><button type="button" class="btn btn-ghost" data-picker-close>关闭</button></header>
+  <div class="field" data-picker-source><label for="label-picker-kind">资料来源</label><select id="label-picker-kind"><option value="finished">产品档案</option><option value="purchased">原料档案</option></select></div>
+  <div class="field"><label for="label-picker-search">搜索档案</label><input id="label-picker-search" type="search" maxlength="200" autocomplete="off" autofocus></div>
+  <p class="muted" role="status" data-picker-status></p>
+  <div class="label-option-list" data-picker-results></div>
+</dialog>
+<script src="{% static 'factory/engineering-label-choices.js' %}?v=1" defer></script>
+{% endblock %}

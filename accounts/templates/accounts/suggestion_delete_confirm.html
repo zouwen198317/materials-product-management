@@ -1,0 +1,18 @@
+{% extends "inventory/base.html" %}
+{% block title %}确认删除留言 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>确认删除留言</h2>
+  <p>范围：{{ scope }}。将永久删除 <strong>{{ count }} 条</strong>留言及其附件，此操作不可撤销。</p>
+  {% if entry %}
+    <p style="margin-top:8px;overflow-wrap:anywhere">#{{ entry.pk }} · {{ entry.author_name }}：{{ entry.content|truncatechars:120 }}</p>
+  {% endif %}
+  <form class="btn-group" style="margin-top:14px" method="post"
+        action="{% url 'suggestion_delete' %}?status={{ status }}&amp;page={{ page_number|urlencode }}">
+    {% csrf_token %}
+    <input type="hidden" name="confirmation_token" value="{{ confirmation_token }}">
+    <a class="btn btn-ghost" href="{{ back_url }}">取消</a>
+    <button class="btn btn-danger" type="submit">确认删除</button>
+  </form>
+</section>
+{% endblock %}

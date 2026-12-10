@@ -1,0 +1,78 @@
+{% extends "inventory/base.html" %}
+{% block title %}清空业务数据 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2 style="color:#b91c1c">清空业务数据</h2>
+  <p style="margin-bottom:14px">此操作会永久删除物料、库存、采购、出库、产品和其他业务档案及其附件，并清零库存。财务数据不会被此操作删除。</p>
+  <p style="margin-bottom:18px"><strong>所有用户和管理员账号、密码、权限配置及本次清理审计记录都会保留。</strong>此操作不可撤销，请先确保服务器已有可用备份。</p>
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" class="form-grid" style="max-width:720px">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div style="color:#b91c1c">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-danger" onclick="return confirm('确认永久清空全部业务数据？所有用户账号仍会保留。')">确认清空业务数据</button>
+    </div>
+  </form>
+</div>
+{% if show_finance_reset %}
+<div class="card">
+  <h2 style="color:#b91c1c">单独清空财务数据</h2>
+  <p style="margin-bottom:14px">只删除财务收支记录和附件；物料、库存、业务档案及用户账号均不受影响。</p>
+  <form method="post" action="{% url 'finance_reset' %}" class="form-grid" style="max-width:720px">
+    {% csrf_token %}
+    <div class="field"><label for="finance-reset-password">当前登录用户密码</label><input id="finance-reset-password" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-danger" onclick="return confirm('确认只清空全部财务记录和附件？物料、库存、业务档案和用户不会删除。')">一键清空财务数据</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <h2>单列清零</h2>
+  <p style="margin-bottom:16px">只清零价格或金额，不删除记录。库存流水和会改变库存的入库、出库、组装数量不可在此清零；汇总金额列由明细自动计算，也不提供单独清零。</p>
+  <form method="post" action="{% url 'zero_business_column' %}" class="form-grid" id="column-zero-form" style="max-width:900px">
+    {% csrf_token %}
+    <div class="field">
+      <label for="zero-target">数据表 / 字段</label>
+      <select id="zero-target" name="model_field" required>
+        <option value="">选择要清零的列</option>
+        {% for target in column_targets %}
+          <option value="{{ target.key }}">{{ target.table }} - {{ target.field }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="zero-password">当前登录用户密码</label><input id="zero-password" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-danger" onclick="return confirm('确认将选定表的这一列在所有记录中设为 0？记录和库存数量不会删除或修改。')">清零所选列</button>
+    </div>
+  </form>
+</div>
+<div class="card">
+  <h2>最近清理记录</h2>
+  {% if audits %}
+    <table>
+      <thead><tr><th>时间</th><th>操作</th><th>操作账号</th><th>操作人</th><th>身份证后四位</th><th>影响记录</th></tr></thead>
+      <tbody>
+        {% for audit in audits %}
+          <tr>
+            <td>{{ audit.created_at|date:"Y-m-d H:i:s" }}</td>
+            <td>{% if audit.operation == 'column_zero' %}列清零：{{ audit.target_model }}.{{ audit.target_field }}{% elif audit.operation == 'finance_reset' %}单独清空财务{% else %}清空物料、库存及业务档案{% endif %}</td>
+            <td>{{ audit.actor_username }}</td>
+            <td>{{ audit.actor_name }} / {{ audit.actor_phone }}</td>
+            <td>{% if audit.national_id_last4 %}****{{ audit.national_id_last4 }}{% else %}-{% endif %}</td>
+            <td>{% if audit.operation == 'column_zero' %}{{ audit.affected_rows }} 条{% else %}{% for model_name, count in audit.deleted_counts.items %}{{ model_name }}: {{ count }}{% if not forloop.last %}，{% endif %}{% empty %}无记录{% endfor %}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">暂无清理记录</p>
+  {% endif %}
+</div>
+{% endblock %}

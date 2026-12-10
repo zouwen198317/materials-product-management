@@ -1,0 +1,4 @@
+{% load jbr_money %}
+<div class="summary-panel purchase-totals">
+  {% for label,value in values %}<div class="box"><div class="k">{{ label }}</div><div class="v">{{ value|cny }}</div></div>{% endfor %}
+</div>

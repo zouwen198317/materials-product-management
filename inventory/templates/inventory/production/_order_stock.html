@@ -1,0 +1,22 @@
+{% if stock_rows %}<section id="order-stock" aria-labelledby="order-stock-title">
+  <h3 id="order-stock-title">订单履约 · 成品库存</h3>
+  {% url 'delivery_create' as delivery_url %}
+  <div class="jbr-scroll"><table class="jbr-responsive-table">
+    <thead><tr><th>产品名称</th><th>产品规格</th><th>收货客户</th><th>未交数量</th><th>可用库存</th>{% if department == 'warehouse' or department == 'shipping' %}<th>本次可备数量</th>{% endif %}<th>还缺</th><th>履约状态</th><th class="no-print">操作</th></tr></thead>
+    <tbody>{% for row in stock_rows %}<tr>
+      <td data-label="产品名称">{{ row.product.code }} · {{ row.product.name }}</td><td data-label="产品规格">{{ row.product.material_specification|default:"—" }}</td>
+      <td data-label="收货客户">{{ order.customer.name|default:"未登记客户" }}</td>
+      <td data-label="未交数量">{{ row.due|floatformat:"-3" }} {{ row.product.unit }}</td>
+      <td data-label="可用库存">{{ row.stock|floatformat:"-3" }} {{ row.product.unit }}</td>
+      {% if department == 'warehouse' or department == 'shipping' %}<td data-label="本次可备数量">{{ row.shippable|floatformat:"-3" }} {{ row.product.unit }}</td>{% endif %}
+      <td data-label="还缺">{{ row.shortage|floatformat:"-3" }} {{ row.product.unit }}</td>
+      <td data-label="履约状态">{% if not row.shortage %}<strong>成品足额，可出货</strong>{% elif row.shippable %}可部分出货{% else %}暂无可发库存{% endif %}{% if row.schedule %}<br>{{ row.schedule.get_status_display }}{% endif %}</td>
+      <td data-label="操作" class="no-print"><div class="jbr-toolbar">
+        {% if can_ship_order and row.shippable %}<a class="btn btn-ghost btn-sm" href="{{ delivery_url }}?customer_order={{ order.pk }}&amp;batch_product={{ row.product.pk }}">按可交数量转送货</a>{% endif %}
+        {% if row.schedule %}<a class="btn btn-ghost btn-sm" href="{% url 'production_schedule_detail' row.schedule.pk %}">查看排单</a>
+        {% elif row.can_plan and can_make_schedule %}<a class="btn btn-ghost btn-sm" href="{% url 'production_schedule_create' %}?order={{ order.pk }}&amp;product={{ row.product.pk }}">{% if not row.shortage %}仍安排生产{% else %}转生产排单{% endif %}</a>
+        {% elif row.can_plan and can_send_production %}<a class="btn btn-ghost btn-sm" href="{% url 'customer_order_send_production' order.pk %}?product={{ row.product.pk }}">{% if not row.shortage %}仍安排生产{% else %}发送到生产部{% endif %}</a>{% endif %}
+      </div></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>{% endif %}

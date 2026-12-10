@@ -1,0 +1,49 @@
+{% extends 'inventory/base.html' %}
+{% block title %}标签打印记录 - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .label-record{display:grid;grid-template-columns:minmax(0,296px) minmax(0,1fr);gap:16px;align-items:start}
+  .label-record img{display:block;width:100%;max-width:296px;height:auto;border:1px solid #d8e0e5}
+  .label-record dl{margin:0}
+  .label-record dl>div{display:grid;grid-template-columns:6em minmax(0,1fr);gap:6px;padding:6px 0;border-bottom:1px solid #e5e7eb}
+  .label-record dt{font-weight:600}
+  .label-record dd{margin:0;overflow-wrap:anywhere}
+  @media(max-width:640px){.label-record{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="card">
+  <h2>标签打印记录 #{{ job.pk }}</h2>
+  <p>{{ job.operator_name }} · {{ job.created_at|date:'Y-m-d H:i' }} · 60 × 60 mm · 1 张
+    {% if job.confirmed_at %} · <span class="badge ok">已确认打印</span> {{ job.confirmed_at|date:'Y-m-d H:i' }}{% if job.confirmed_by %} · {{ job.confirmed_by }}{% endif %}
+    {% else %} · <span class="badge role-viewer">已生成打印件</span>{% endif %}</p>
+  <div class="jbr-toolbar" style="margin:12px 0">
+    {% if job.confirmed_at %}
+      <form method="post" action="{% url 'engineering_label_reprint' job.pk %}">{% csrf_token %}<button class="btn btn-primary">{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='print' only %}按原内容补打</button></form>
+    {% else %}
+      <a href="{% url 'engineering_label_browser_print' job.pk %}" class="btn btn-primary">{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='print' only %}直接打印</a>
+      <a href="{% url 'engineering_label_print_pdf' job.pk %}" target="_blank" rel="noopener" class="btn btn-ghost">{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='print' only %}打开 PDF 打印</a>
+    {% endif %}
+    <a href="{% url 'engineering_label_print_docx' job.pk %}" class="btn btn-ghost">{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='download' only %}下载 Word (.docx)</a>
+    <a href="{% url 'engineering_label_print_doc' job.pk %}" class="btn btn-ghost">{% include 'inventory/engineering_labels/toolbar_icon.html' with icon='download' only %}下载 Word (.doc)</a>
+    <a href="{% url 'engineering_label_print_image' job.pk %}" download="label-{{ job.pk }}-60x60.png" class="btn btn-ghost">下载 PNG</a>
+    {% if not job.confirmed_at %}<form method="post" action="{% url 'engineering_label_print_confirm' job.pk %}">{% csrf_token %}<button class="btn btn-ghost">确认已打印</button></form>{% endif %}
+    {% if user.can_delete %}
+      <a class="btn btn-ghost" href="{% url 'engineering_label_print_correct' job.pk %}">更正记录</a>
+      <a class="low" href="{% url 'engineering_label_print_delete' job.pk %}">删除记录</a>
+    {% endif %}
+    <a href="{% url 'engineering_label_list' %}?tab=history" class="btn btn-ghost">返回打印记录</a>
+  </div>
+  {% if job.corrected_at %}
+    <div class="msg" style="margin:12px 0;overflow-wrap:anywhere">
+      <strong>记录更正</strong> · {{ job.corrected_at|date:'Y-m-d H:i' }}{% if job.corrected_by %} · {{ job.corrected_by }}{% endif %}
+      <p>原因：{{ job.correction_reason }}</p>
+      {% if changes %}<ul style="margin:6px 0 0;padding-inline-start:1.3em">
+        {% for caption, original, corrected in changes %}<li>{{ caption }}：{{ original|default:'空白' }} → {{ corrected|default:'空白' }}</li>{% endfor %}
+      </ul>{% endif %}
+    </div>
+  {% endif %}
+  <div class="label-record">
+    <img src="{% url 'engineering_label_print_image' job.pk %}" width="296" height="296" alt="{{ job.snapshot.customer }} {{ job.snapshot.product_name }} {{ job.snapshot.part_number }} 标签图片">
+    <div><h3>原打印内容</h3><dl aria-label="打印内容">{% for caption, value in contents %}<div><dt>{{ caption }}</dt><dd>{{ value|default:'—' }}</dd></div>{% endfor %}</dl></div>
+  </div>
+</section>
+{% endblock %}

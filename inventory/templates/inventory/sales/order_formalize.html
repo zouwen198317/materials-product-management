@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}{% load jbr_money %}
+{% block title %}确认转正式订单 · {{ order.order_no }}{% endblock %}
+{% block content %}<section class="card">
+  <h2>确认转正式订单 · {{ order.order_no }}</h2>
+  <p>{{ order.customer }} · {{ order.get_status_display }}</p>
+  <table class="jbr-responsive-table">
+    <thead><tr><th>产品名称</th><th>产品规格</th><th>数量</th>{% if show_amounts %}<th>单价</th>{% endif %}<th>备注</th></tr></thead>
+    <tbody>{% for line in order.lines.all %}<tr>
+      <td data-label="产品名称">{{ line.product.name }}</td><td data-label="产品规格">{{ line.product.material_specification|default:"—" }}</td><td data-label="数量">{{ line.quantity }} {{ line.product.unit }}</td>
+      {% if show_amounts %}<td data-label="单价">{{ line.unit_price|cny }}</td>{% endif %}
+      <td data-label="备注">{{ line.remark|default:'—' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  <form method="post" class="jbr-toolbar">{% csrf_token %}
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="btn btn-primary" type="submit">确认转正式订单</button>
+    <a class="btn btn-ghost" href="{% url 'customer_order_detail' order.pk %}">返回原单</a>
+  </form>
+</section>{% endblock %}

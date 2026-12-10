@@ -1,0 +1,62 @@
+{% extends "inventory/base.html" %}
+{% block title %}批量导入物料 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>批量导入物料</h2>
+
+  <div class="msg info" style="margin-bottom:20px">
+    <strong>使用步骤：</strong><br>
+    1. 先下载导入模板（Excel）<br>
+    2. 按模板填写物料信息，保存为 .xlsx<br>
+    3. 上传文件即可批量导入<br>
+    <span style="color:#b45309">
+      ⚠ 注意：库存数量不能直接导入，必须通过「入库单」产生，这是为了保证账实一致
+    </span>
+  </div>
+
+  <div class="btn-group" style="margin-bottom:24px">
+    <a href="{% url 'download_import_template' %}" class="btn btn-primary">
+      ⬇ 下载导入模板
+    </a>
+    <a href="{% url 'export_items' %}" class="btn btn-ghost">导出当前物料（可改后回传）</a>
+  </div>
+
+  <form method="post" enctype="multipart/form-data"
+        onsubmit="return !this.elements.confirm_same_name.checked || confirm('确认导入同名但规格、厂家或供应商不同的原料？')"
+        style="padding:24px;background:#f9fafb;border-radius:8px">
+    {% csrf_token %}
+    <div class="field" style="margin-bottom:20px">
+      <label style="font-weight:600;margin-bottom:8px">选择 Excel 文件（.xlsx）</label>
+      <input type="file" name="file" accept=".xlsx" required
+             style="background:#fff;padding:12px">
+    </div>
+    <label><input type="checkbox" name="confirm_same_name"> 确认导入同名但规格、厂家或供应商不同的档案</label>
+    <button type="submit" class="btn btn-primary">开始导入</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>导入规则说明</h2>
+  <table>
+    <thead>
+      <tr><th style="width:180px">列名</th><th>说明</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>物料编码 *</strong></td><td>必填，唯一。已存在则更新该物料信息</td></tr>
+      <tr><td><strong>物料名称 *</strong></td><td>必填</td></tr>
+      <tr><td>分类</td><td>如「导热材料」「散热器」。不存在会自动创建，留空归入「其他」</td></tr>
+      <tr><td>型号规格</td><td>如 TIM-001 或厂家型号</td></tr>
+      <tr><td>尺寸规格</td><td>如 100×100×1 mm</td></tr>
+      <tr><td>导热系数</td><td>如 6 W/(m·K)</td></tr>
+      <tr><td>品牌</td><td>填写材料或产品品牌</td></tr>
+      <tr><td>单位</td><td>片 / 张 / 个 / 套，留空默认「个」</td></tr>
+      <tr><td style="color:#b91c1c">当前库存</td>
+          <td style="color:#b91c1c">请留空。库存只能由入库单产生，不能导入</td></tr>
+      <tr><td>安全库存</td><td>数字，低于此值时仪表盘预警</td></tr>
+      <tr><td>技术参数</td><td>自由文本</td></tr>
+      <tr><td>备注</td><td>自由文本</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

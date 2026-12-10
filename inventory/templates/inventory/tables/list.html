@@ -1,0 +1,62 @@
+{% extends 'inventory/base.html' %}
+{% load static jbr_money %}
+{% block title %}{{ table_title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section id="jbr-table" class="card jbr-table-page" data-key="{{ table_key }}" data-api="{{ table_api }}" data-form="{{ table_form }}" data-create="{{ table_create_url }}" data-admin-bulk-delete="{% if can_delete %}true{% else %}false{% endif %}">
+  <h2>{{ table_title }}</h2>
+  {% if stock_scopes %}<nav class="jbr-toolbar" aria-label="库存范围">
+    {% for scope in stock_scopes %}<a class="btn {% if scope.active %}btn-primary{% else %}btn-ghost{% endif %}" href="{{ scope.url }}"{% if scope.active %} aria-current="page"{% endif %}>{{ scope.title }}</a>{% endfor %}
+    {% if has_finished_batches %}<a class="btn btn-ghost" href="{% url 'finished_batch_list' %}">成品批次仓</a>{% endif %}
+  </nav>{% endif %}
+  {% if table_help %}<p class="jbr-help">{{ table_help }}</p>{% endif %}
+  <form id="jbr-filters" class="filterbar" method="get">
+    {% if stock_scopes %}<input type="hidden" name="kind" value="{{ stock_kind }}">{% endif %}
+    <div class="field jbr-filter-keyword"><label for="jbr-q">关键词</label><input id="jbr-q" name="q" placeholder="{% if table_key == 'audit' %}操作人、事项、单号…{% else %}单号、名称、型号、备注…{% endif %}" type="search"></div>
+    <button class="btn btn-ghost jbr-filter-toggle" type="button" aria-controls="jbr-advanced-fields" aria-expanded="false">更多筛选</button>
+    <div class="jbr-advanced-fields" id="jbr-advanced-fields">
+    {% for field in filter_options %}<div class="field"><label for="jbr-filter-{{ field.name }}">{{ field.label }}</label>{% if field.text %}<input id="jbr-filter-{{ field.name }}" name="{{ field.name }}" placeholder="{{ field.label }}"{% if field.suggestions != None %} list="jbr-attribute-{{ field.name }}"{% endif %}>{% if field.suggestions != None %}<datalist id="jbr-attribute-{{ field.name }}">{% for value in field.suggestions %}<option value="{{ value }}"></option>{% endfor %}</datalist>{% endif %}{% else %}<select id="jbr-filter-{{ field.name }}" name="{{ field.name }}"><option value="">全部</option>{% for value,label in field.options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>{% endif %}</div>{% endfor %}
+    {% if table.date %}<div class="field"><label>开始日期</label><input type="date" name="from"></div><div class="field"><label>结束日期</label><input type="date" name="to"></div>{% endif %}
+    {% if group_options %}<div class="field"><label>分组统计</label><select name="group"><option value="">不分组</option>{% for key,label in group_options %}<option value="{{ key }}">按{{ label }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="field"><label>每页</label><select name="page_size"><option>20</option><option>10</option><option>50</option><option>100</option></select></div>
+    </div>
+    <button class="btn btn-primary" type="submit">{% if table_key == 'audit' %}查询{% else %}查询 / 统计{% endif %}</button>{% if stock_reset_url %}<a class="btn btn-ghost" href="{{ stock_reset_url }}">清除筛选</a>{% else %}<button class="btn btn-ghost" type="button" id="jbr-reset">清除筛选</button>{% endif %}
+  </form>
+  <div class="jbr-toolbar jbr-table-tools">
+    {% if issue_purchase_list_url %}<a class="btn btn-ghost" href="{{ issue_purchase_list_url }}">缺料采购需求</a>{% endif %}
+    {% if table_key == 'items' %}<a class="btn btn-ghost" href="{% url 'category_list' %}">原料分类</a><a class="btn btn-ghost" href="{% url 'stock_report' %}?kind=purchased">原料库存</a>{% endif %}
+    {% if table_key == 'stock' %}<a class="btn btn-ghost" href="{% url 'table_page' 'ledger' %}">库存流水</a>{% if finished_stock_scope %}<a class="btn btn-ghost" href="{% url 'product_list' %}">产品列表</a>{% else %}<a class="btn btn-ghost" href="{% url 'dashboard' %}">原料档案</a><a class="btn btn-ghost" href="{% url 'inbound_list' %}">查看入库记录</a>{% endif %}{% endif %}
+    {% if table_key == 'stock' and not finished_stock_scope or table_key == 'inbound' %}{% if user.can_view_purchase_price or user.is_finance_role %}<a class="btn btn-primary" href="{% url 'purchase_list' %}">采购单列表</a>{% endif %}{% endif %}
+    {% if can_add %}<button id="jbr-new" type="button" class="btn btn-primary">{% if table_key == 'items' %}＋新增原料{% elif table_key == 'categories' %}＋新增原料分类{% elif table_key == 'product-categories' %}＋新增产品分类{% elif table_key == 'products' %}＋新建产品{% elif table_key == 'quotations' %}＋新建报价单{% elif table_key == 'issues' %}＋新增领料{% elif table_key == 'deliveries' %}＋新建发货单{% elif table_key == 'suppliers' %}＋新增供应商{% elif table_key == 'inbound' %}＋新增入库{% else %}＋新增{% endif %}</button>{% endif %}
+    {% if table_key == 'items' and request.user.can_manage_items %}<a class="btn btn-ghost" href="{% url 'import_items' %}">导入原料</a>{% endif %}
+    {% if table_key == 'stock' and not finished_stock_scope and request.user.can_inbound %}<button class="btn btn-primary" type="button" data-document-url="{% url 'inbound_create' %}">＋其他原料入库</button>{% endif %}
+    <button type="button" class="btn btn-ghost" id="jbr-export">导出 Excel</button><button type="button" class="btn btn-ghost" id="jbr-print">打印</button>
+    <span id="jbr-range" class="jbr-help">范围：全部筛选结果</span>
+    {% if can_delete %}<button type="button" class="btn btn-danger" id="jbr-delete">批量删除</button><label class="jbr-selection-label"><input type="checkbox" id="jbr-all-results"> 选择全部筛选结果</label>{% endif %}
+    {% for name,label in table_zero_fields %}{% if can_delete %}<button class="btn btn-ghost jbr-zero" data-field="{{ name }}" type="button">清零{{ label }}</button>{% endif %}{% endfor %}
+    {% if table_key == 'items' and request.user.is_admin_role %}<button type="button" class="btn btn-ghost" id="jbr-pricing">价格设置</button><a class="btn btn-ghost" href="{% url 'table_page' 'audit' %}">操作记录</a>{% endif %}
+  </div>
+  <div id="jbr-error" class="msg error" role="alert" hidden></div>
+  <div class="jbr-scroll"><table id="jbr-records" class="jbr-responsive-table"><thead><tr>{% if can_delete %}<th><label><input type="checkbox" id="jbr-page-all" aria-label="全选本表可删除记录">{% if table_key != 'audit' %} 全选本表可删除记录{% endif %}</label></th>{% endif %}{% for key,label,permission in visible_columns %}<th>{{ label }}</th>{% endfor %}<th>操作</th></tr></thead><tbody id="jbr-rows">
+    {% for row in initial_rows %}<tr>
+      {% if can_delete %}<td data-label="选择"><input type="checkbox" aria-label="选择本条记录"></td>{% endif %}
+      {% for cell in row.display_cells %}<td data-label="{{ cell.label }}">{% if cell.money %}{{ cell.value|cny }}{% elif cell.lines %}{% for line in cell.lines %}<span class="jbr-material-line" title="{{ line }}">{{ line }}</span>{% endfor %}{% else %}{{ cell.value|default_if_none:'—' }}{% endif %}</td>{% endfor %}
+      <td data-label="操作"><div class="jbr-actions">
+        {% if row.lines %}<details><summary>明细{% if row.lines.0.show_price %} / 单价 / 行金额{% endif %}</summary>{% for line in row.lines %}<p>{{ line.name }}{% if line.specification %} · {{ line.specification }}{% endif %}：{{ line.quantity }} {{ line.unit }}{% if line.show_price %} · 单价 {{ line.price|cny }} · 行金额 {{ line.amount|cny }}{% endif %} · {{ line.remark }}</p>{% endfor %}</details>{% endif %}
+        {% if row.detail %}<a class="btn btn-ghost btn-sm" href="{{ row.detail }}">详情</a>{% endif %}
+        {% for link in row.links %}<a class="btn btn-ghost btn-sm" href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+        {% if row.conversion %}<a class="btn btn-ghost btn-sm" href="{{ row.conversion.url }}" data-item-conversion>{{ row.conversion.label }}</a>{% endif %}
+        {% if row.inbound_url %}<button class="btn btn-ghost btn-sm" type="button" data-document-url="{{ row.inbound_url }}">＋其他入库</button>{% endif %}
+      </div></td>
+    </tr>{% empty %}<tr><td colspan="30">{% if can_add %}暂无记录，可点击上方「＋新增」{% else %}没有符合条件的记录{% endif %}</td></tr>{% endfor %}
+  </tbody>
+  {% if table_key == 'stock' %}<tfoot id="jbr-stock-column-totals" class="jbr-stock-column-totals" hidden aria-label="库存数量及金额列合计"></tfoot>{% endif %}
+  </table></div>
+  {% if table_key == 'stock' %}<details class="jbr-stock-total-details"><summary>统计明细</summary>{% endif %}
+  {% if table_key == 'audit' %}<div hidden><div id="jbr-page-totals"></div><div id="jbr-all-totals"></div></div>{% else %}
+  <div class="jbr-totals"><div><strong>本页小计</strong><div id="jbr-page-totals"></div></div><div><strong>全部筛选结果合计</strong><div id="jbr-all-totals"></div></div></div>{% endif %}
+  {% if table_key == 'stock' %}</details>{% endif %}
+  <div id="jbr-groups"></div><nav id="jbr-pagination" class="jbr-toolbar" aria-label="分页"></nav>
+{% if initial_form %}<template id="jbr-empty-form">{% with form=initial_form %}{% include 'inventory/tables/fields.html' %}{% endwith %}</template>{% endif %}
+{{ initial_data|json_script:'jbr-initial-data' }}
+</section>
+{% endblock %}

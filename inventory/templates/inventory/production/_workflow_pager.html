@@ -1,0 +1,7 @@
+{% if page.paginator.count %}
+<nav class="jbr-toolbar" aria-label="分页">
+  <span>共 {{ page.paginator.count }} 条 · 第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+  {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="?{{ page_query }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="?{{ page_query }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+</nav>
+{% endif %}

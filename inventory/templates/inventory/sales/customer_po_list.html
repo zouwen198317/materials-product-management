@@ -1,0 +1,69 @@
+{% extends 'inventory/base.html' %}
+{% block title %}客户订单 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/sales/customer_po_styles.html' %}
+<section class="po-workspace" aria-labelledby="po-title">
+  <header class="po-band">
+    <div><nav aria-label="面包屑"><a href="{% url 'workspace_home' %}">工作台</a> / <a href="{% url 'department_workspace' 'business' %}">业务部</a> / 客户订单</nav><h1 id="po-title">客户订单</h1></div>
+    <div class="po-tools">
+      {% if can_write %}<a class="po-primary" href="{% url 'customer_order_create' %}?receive=1">＋ 接收客户订单</a>
+      <button type="button" data-mode="first">首次回复交期</button>
+      <button type="button" data-mode="change">修改已确认交期</button>
+      <button type="button" data-mode="draft" title="保存选中行的交期草稿，不覆盖已确认交期">保存当前数据</button>{% endif %}
+      <details class="po-excel"><summary>Excel 操作 ▾</summary><div><a href="?{{ params }}&amp;format=xlsx">导出 Excel</a><a href="?{{ params }}&amp;format=print" target="_blank" rel="noopener">打印筛选结果</a></div></details>
+    </div>
+  </header>
+  <form method="get" class="po-filters" aria-label="筛选客户订单">
+    <input type="hidden" name="page_size" value="{{ page.paginator.per_page }}">
+    {{ form.non_field_errors }}
+    <div class="po-filter jbr-filter-keyword">{{ form.q.label_tag }}{{ form.q }}{{ form.q.errors }}</div>
+    <button type="button" class="jbr-filter-toggle" aria-controls="po-filters-more" aria-expanded="false">更多筛选</button>
+    <div class="jbr-advanced-fields" id="po-filters-more">
+      {% for field in form %}{% if field.name != 'q' %}<div class="po-filter">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    </div>
+    <div class="po-filter-actions"><button class="po-search" type="submit">查询</button><a href="{% url 'customer_order_list' %}">重置</a></div>
+  </form>
+  <p class="po-error" id="po-action-error" role="alert" hidden></p>
+  <div class="po-scroll" tabindex="0" role="region" aria-label="客户订单明细">
+    <table class="po-table">
+      <thead><tr>{% if can_write %}<th class="po-pick"><input type="checkbox" id="po-select-all" aria-label="全选本页可回复明细"></th>{% endif %}<th class="po-actions">操作</th>{% for label in headers %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          {% if can_write %}<td class="po-pick" data-label="选择明细">{% if row.can_reply %}<input type="checkbox" aria-label="选择 {{ row.order_no }} 行 {{ row.line_no|default:row.line_id }}" class="po-row-pick" data-id="{{ row.line_id }}" data-version="{{ row.version }}" data-revision="{{ row.order_revision }}" data-order="{{ row.customer_po_no|default:row.order_no }}" data-line="{{ row.line_no|default:row.product_name }}" data-confirmed="{{ row.confirmed|date:'Y-m-d' }}" data-requested="{{ row.requested|date:'Y-m-d' }}" data-date="{{ row.input_date }}" data-reason="{{ row.input_reason }}">{% else %}<span class="po-dash">—</span>{% endif %}</td>{% endif %}
+          <td class="po-actions" data-label="操作">
+            <a href="{% url 'customer_order_detail' row.pk %}">详情</a>
+            {% if show_contracts %}{% if can_write %}<a href="{% url 'customer_po_contracts' row.pk %}">上传采购合同</a>{% elif row.contract_id %}<a href="{% url 'customer_po_contracts' row.pk %}">合同记录</a>{% endif %}
+            {% if row.contract_id %}<a href="{% url 'customer_po_contract_download' row.pk row.contract_id %}" title="下载已上传的客户采购合同原件">下载采购合同</a>{% endif %}{% endif %}
+          </td>
+          {% for label, value in row.labelled_cells %}<td data-label="{{ label }}"{% if label == '订单协同状态' or label == '采购合同状态' or label == '订单行状态' %} class="po-state"{% endif %}>{% if value != None and value != '' %}{{ value }}{% else %}<span class="po-dash">—</span>{% endif %}</td>{% endfor %}
+        </tr>
+      {% empty %}<tr class="po-empty"><td colspan="99">{% if form.errors %}请先更正筛选条件。{% else %}没有符合条件的客户订单。{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <footer class="po-footer">
+    <div class="po-stats"><strong>共 {{ page.paginator.count }} 条明细记录</strong><span>本页数量 {{ page_qty|floatformat:'-3' }} / 筛选数量 {{ totals.quantity|default_if_none:0|floatformat:'-3' }}（混合单位）</span>
+      {% if show_amounts %}<span>本页小计 ¥{{ page_total|floatformat:2 }} / 全部筛选合计 ¥{{ totals.total|default_if_none:0|floatformat:2 }}（未填价不计）</span>{% endif %}</div>
+    <div class="po-page-controls">
+      <form method="get" aria-label="每页条数">{% for key, value in size_fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<label for="po-page-size">每页</label> <select id="po-page-size" name="page_size">{% for size in sizes %}<option value="{{ size }}"{% if page.paginator.per_page == size %} selected{% endif %}>{{ size }} 条</option>{% endfor %}</select> <button type="submit">确定</button></form>
+      <nav aria-label="订单分页">
+        {% if page.has_previous %}<a href="?{{ params }}&amp;page={{ page.previous_page_number }}" aria-label="上一页">‹</a>{% endif %}
+        {% for number in pages %}{% if number == page.number %}<span class="po-current" aria-current="page">{{ number }}</span>{% elif number %}<a href="?{{ params }}&amp;page={{ number }}">{{ number }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}
+        {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}" aria-label="下一页">›</a>{% endif %}
+      </nav>
+    </div>
+  </footer>
+</section>
+{% if can_write %}
+<dialog class="po-dialog" id="po-reply-dialog" aria-labelledby="po-reply-title">
+  <form method="post" action="{% url 'customer_po_reply' %}" id="po-reply-form">
+    {% csrf_token %}<h2 id="po-reply-title"></h2>
+    <p class="po-error" id="po-reply-error" role="alert" hidden></p>
+    <div class="po-reply-lines"></div>
+    <div class="po-dialog-actions"><button type="button" id="po-reply-cancel">取消</button><button type="submit" class="po-search">确认保存</button></div>
+  </form>
+</dialog>
+{% include 'inventory/sales/customer_po_script.html' %}
+{% endif %}
+{% endblock %}

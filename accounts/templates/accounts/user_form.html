@@ -1,0 +1,83 @@
+{% extends "inventory/base.html" %}
+{% block title %}{% if target %}编辑用户{% else %}新建用户{% endif %} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:760px">
+  <h2>{% if target %}编辑用户：{{ target.username }}{% else %}新建用户{% endif %}</h2>
+
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+
+    {{ identity_form.non_field_errors }}
+    {% for field in identity_form %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+
+    <div class="field">
+      <label>基础角色</label>
+      <select name="role">
+        {% for k, v in role_choices %}
+          <option value="{{ k }}" {% if selected_role == k %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label>职务</label>
+      <select name="position">
+        {% for k, v in position_choices %}
+          <option value="{{ k }}" {% if selected_position == k %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+      <div style="color:#9ca3af;font-size:12px">
+        决定能看到多少钱。董事长/总经理/副总/总监不受部门限制
+      </div>
+    </div>
+
+    <div class="field">
+      <label>部门</label>
+      <select name="department">
+        <option value="">未指定</option>
+        {% if legacy_department %}
+          <option value="{{ legacy_department }}" selected>保留历史部门：{{ legacy_department }}</option>
+        {% endif %}
+        {% for value, label in department_choices %}
+          <option value="{{ value }}" {% if selected_department == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <div style="color:#6b7280;font-size:12px">
+        变更研发相关历史部门可能影响金额可见规则，请先核实。
+      </div>
+    </div>
+
+    {% if target %}
+      <div class="field">
+        <label>新密码</label>
+        <input type="password" name="password" autocomplete="new-password"
+               placeholder="留空则不修改，至少 10 位且不能全是数字">
+      </div>
+      <div class="field">
+        <label>账号状态</label>
+        <label style="font-weight:400;display:flex;align-items:center;gap:8px">
+          <input type="checkbox" name="is_active" {% if target.is_active %}checked{% endif %}>
+          启用（取消勾选即停用该账号，无法登录）
+        </label>
+      </div>
+    {% else %}
+      <div class="field">
+        <label>初始密码</label>
+        <input type="text" name="password" value="{{ suggested_password }}" autocomplete="off">
+        <div style="color:#9ca3af;font-size:12px">留空则自动生成；至少 10 位，不能全是数字</div>
+      </div>
+    {% endif %}
+
+    <input type="hidden" name="update_grants" value="1">
+    {% include 'accounts/_permission_grants.html' with field=grant_form.grants %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary">保存</button>
+      <a href="{% url 'user_list' %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+
+</div>
+{% endblock %}

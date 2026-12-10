@@ -1,0 +1,12 @@
+{% if form.variant_confirmation %}
+<dialog data-variant-confirm class="jbr-dialog" aria-labelledby="variant-title">
+  <h2 id="variant-title">确认同名档案</h2>
+  <p>{{ form.variant_confirmation.message }}</p>
+  <ul>{% for label in form.variant_confirmation.labels %}<li>{{ label }}</li>{% endfor %}</ul>
+  <div class="jbr-toolbar">
+    <button class="btn btn-primary" name="variant_confirmation_token" value="{{ form.variant_confirmation.token }}">确认保存</button>
+    <button class="btn btn-ghost" type="button" data-variant-close autofocus>取消，返回核对</button>
+  </div>
+</dialog>
+<noscript><button class="btn btn-ghost" name="variant_confirmation_token" value="{{ form.variant_confirmation.token }}">确认保存同名档案</button></noscript>
+{% endif %}

@@ -1,0 +1,12 @@
+{% extends 'inventory/base.html' %}
+{% block title %}采购单暂时无法打印 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>采购单暂时无法打印</h2>
+  <div class="btn-group">
+    <a class="btn btn-primary" href="?format=print">重新打开打印预览</a>
+    <a class="btn btn-ghost" href="?format=xlsx">导出采购单 Excel</a>
+    <a class="btn btn-ghost" href="{% url 'purchase_detail' order.pk %}">返回采购单</a>
+  </div>
+</section>
+{% endblock %}

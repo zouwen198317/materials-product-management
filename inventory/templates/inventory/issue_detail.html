@@ -1,0 +1,56 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}领料单 {{ order.order_no }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>领料出库单 <span style="color:#2563eb">{{ order.order_no }}</span>
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:10px">仓库发料，不归还</span>
+    <span style="float:right">{% include "inventory/_print_button.html" %}</span>
+  </h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">客户</div>
+      <div class="v" style="font-size:16px">
+        {% if order.customer %}{{ order.customer.name }}{% else %}<span style="color:#9ca3af;font-weight:400">未指定</span>{% endif %}
+      </div>
+      {% if order.customer %}<div style="font-size:12px;color:#6b7280">{{ order.customer.contact_summary }}</div>{% endif %}</div>
+    <div class="box"><div class="k">领料日期 / 领用人</div>
+      <div class="v" style="font-size:16px">{{ order.outbound_date }} / {{ order.receiver_display }}</div></div>
+    <div class="box"><div class="k">合计数量</div><div class="v">{{ order.total_qty }}</div></div>
+    <div class="box"><div class="k">经办人</div><div class="v" style="font-size:16px">{{ order.operator_display }}</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>物料编码</th><th>物料名称</th><th>物料规格</th><th>分类</th><th class="num">数量</th>
+      {% if order.can_view_prices %}<th class="num">成本单价</th><th class="num">成本金额</th>{% endif %}<th>单位</th><th>备注</th><th style="min-width:145px">{% if can_edit_issue %}<a class="btn btn-ghost btn-sm" href="{% url 'issue_edit' order.pk %}">编辑 / 添加原料</a>{% endif %}</th></tr></thead>
+    <tbody>
+      {% for l in lines %}
+      <tr>
+        <td>{{ l.item.code }}</td><td>{{ l.item.name }}</td>
+        <td>{{ l.item.material_specification|default:"—" }}</td>
+        <td>{{ l.item.category.name }}</td>
+        <td class="num out">-{{ l.quantity }}</td>
+        {% if order.can_view_prices %}<td class="num">{{ l.unit_price|cny }}</td><td class="num">{{ l.amount|cny }}</td>{% endif %}
+        <td>{{ l.item.unit }}</td>
+        <td>{{ l.remark|default:"-" }}</td><td></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if order.usage_note %}<p style="margin-top:14px;color:#6b7280">用途说明：{{ order.usage_note }}</p>{% endif %}
+
+  <div class="form-actions">
+    <a href="{% url 'issue_edit' order.pk %}" class="btn btn-primary">编辑单据和领料明细</a>
+    <a href="{% url 'issue_list' %}" class="btn btn-ghost">返回列表</a>
+    {% if user.can_delete %}
+      <form method="post" action="{% url 'issue_delete' order.pk %}"
+            style="display:inline;margin-left:auto"
+            onsubmit="return confirm('确定删除领料单 {{ order.order_no }}？\n料会自动退回库存，单据明细一并删除。')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">删除这张领料单</button>
+      </form>
+    {% endif %}
+  </div>
+  <p style="margin-top:12px;font-size:12px;color:#6b7280">保存明细更改时会自动按数量差额调整库存流水；库存不足时修改会整体取消。</p>
+</div>
+{% endblock %}

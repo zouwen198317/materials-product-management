@@ -1,0 +1,30 @@
+{% extends 'inventory/base.html' %}
+{% load static %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/_workspace_tabs.html' %}
+<section class="internal-content">
+  <h2>{{ title }}</h2>
+  {% if linked %}<p>关联单据：<a href="{{ linked.0 }}">{{ linked.1 }}</a></p>{% endif %}
+  {% if not linked %}<p><a href="{% url 'internal_documents' %}{{ origin_query }}#existing-documents">选择关联业务单据</a></p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="internal-compose">
+    {% csrf_token %}{{ form.key }}{{ form.key.errors }}{{ form.non_field_errors }}
+    <div class="jbr-fields">
+      <div class="field">{{ form.title.label_tag }}{{ form.title }}{{ form.title.errors }}</div>
+      {% if form.signer %}<div class="field">{{ form.signer.label_tag }}{{ form.signer }}{{ form.signer.errors }}</div>{% endif %}
+      <div class="field jbr-wide">{{ form.body.label_tag }}{{ form.body }}{{ form.body.errors }}</div>
+      <div class="field jbr-wide"><label>{{ form.important }} 标为重要提醒</label></div>
+      <div class="field jbr-wide">
+        {{ form.attachments.label_tag }}{{ form.attachments }}{{ form.attachments.errors }}
+        <small id="message-file-limits" data-limit="{{ attachment_limit }}" data-mb="{{ attachment_mb }}">可粘贴图片或文件 · 最多 {{ attachment_limit }} 个，合计 {{ attachment_mb }} MB</small>
+        <p data-file-status role="status" hidden></p>
+        <ul class="jbr-message-files" data-file-list aria-label="待发送附件" style="overflow-wrap:anywhere"></ul>
+      </div>
+    </div>
+    <fieldset><legend>{{ form.users.label }}</legend>{{ form.users }}{{ form.users.errors }}</fieldset>
+    {% if form.departments.field.choices %}<fieldset><legend>{{ form.departments.label }}</legend>{{ form.departments }}{{ form.departments.errors }}</fieldset>{% else %}{{ form.departments.errors }}{% endif %}
+    <div class="jbr-toolbar"><button class="btn btn-primary" type="submit">{% if signing %}提交签核{% else %}发送{% endif %}</button><a class="btn btn-ghost" href="{{ return_url }}">取消</a></div>
+  </form>
+</section>
+<script src="{% static 'factory/message-attachments.js' %}?v=1" defer></script>
+{% endblock %}

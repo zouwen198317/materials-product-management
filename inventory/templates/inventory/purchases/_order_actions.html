@@ -1,0 +1,11 @@
+<div class="btn-group no-print">
+  <a href="{% url 'purchase_detail' order.pk %}">查看</a>
+  <a href="{% url 'purchase_detail' order.pk %}?format=xlsx">导出采购单</a>
+  {% if contract_print_enabled %}<a class="btn btn-ghost btn-sm" href="{% url 'purchase_detail' order.pk %}?format=print" target="_blank" rel="noopener">打印采购单</a>{% endif %}
+  {% if can_write and s.editable %}<a href="{% url 'purchase_edit' order.pk %}">修改</a>{% endif %}
+  {% if user.is_admin_role and s.deletable %}<a href="{% url 'purchase_delete' order.pk %}">删除</a>{% endif %}
+  {% if can_write and order.status == 'approved' %}
+    {% if s.can_receive %}<a href="{% url 'purchase_move' order.pk 'receive' %}">确认入库</a>{% endif %}
+    <a href="{% url 'purchase_move' order.pk 'out' %}">出库</a>
+  {% endif %}
+</div>

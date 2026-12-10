@@ -1,0 +1,18 @@
+{% extends 'inventory/base.html' %}
+{% block title %}客户采购合同 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>客户采购合同 · {{ order.customer_po_no|default:order.order_no }}</h2>
+  <p>客户：{{ order.customer }}　内部订单号：{{ order.order_no }}</p>
+  <div class="jbr-toolbar"><a class="btn btn-ghost" href="{% url 'customer_order_list' %}">返回客户订单列表</a><a class="btn btn-ghost" href="{% url 'customer_order_detail' order.pk %}">订单详情</a></div>
+  {% if error %}<p class="msg error" role="alert">{{ error }}</p>{% endif %}
+  {% if can_write %}<form method="post" enctype="multipart/form-data" class="jbr-toolbar">
+    {% csrf_token %}<label for="po-contract-file">客户合同原件（不超过 50 MB）</label>
+    <input type="file" id="po-contract-file" name="attachment" required>
+    <button type="submit" class="btn btn-primary">上传采购合同</button>
+  </form>{% endif %}
+  <table class="jbr-responsive-table"><thead><tr><th>文件</th><th>上传人</th><th>上传时间</th><th>操作</th></tr></thead>
+  <tbody>{% for file in files %}<tr><td data-label="文件">{{ file.original_name }}</td><td data-label="上传人">{{ file.uploaded_by }}</td><td data-label="上传时间">{{ file.created_at|date:'Y-m-d H:i' }}</td><td data-label="操作"><a href="{% url 'customer_po_contract_download' order.pk file.pk %}">下载原件</a></td></tr>
+  {% empty %}<tr><td colspan="4">还没有上传客户采购合同。</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

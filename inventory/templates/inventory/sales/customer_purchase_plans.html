@@ -1,0 +1,77 @@
+{% extends 'inventory/base.html' %}
+{% block title %}客户采购计划 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/procurement/return_styles.html' %}
+{% include 'inventory/procurement/supplier_reconcile_styles.html' %}
+<style>
+.cp-workspace{padding:0 12px 30px;font-size:12px}.cp-workspace .sr-heading{min-height:59px}.cp-workspace .sr-heading h1{font-size:19px}.cp-tools,.cp-tabs,.cp-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.cp-workspace a.cp-source{color:inherit;text-decoration:none}.cp-panel{padding:12px 13px 20px;min-height:240px}.cp-filters{display:flex;align-items:end;gap:8px;margin:0 0 12px}.cp-filters>div{display:grid;gap:3px}.cp-filters input,.cp-filters select{height:31px;max-width:100%;min-width:0}.cp-tabs{justify-content:space-between;margin-bottom:8px;border-bottom:1px solid #dbe2ef}.cp-tabs>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cp-tabs a{padding:6px 8px;text-decoration:none;color:#254e96}.cp-tabs [aria-current]{border-bottom:2px solid #416cf2;font-weight:650;color:#224aaa}.cp-table{table-layout:auto;min-width:max-content;font-size:11px}.cp-table th,.cp-table td{height:30px;white-space:nowrap;padding:5px 7px}.cp-table th{background:#f7f9fd}.cp-table th.cp-date{min-width:45px}.cp-table .cp-num,.cp-table .cp-date{text-align:right;font-variant-numeric:tabular-nums}.cp-table td.cp-open{white-space:normal;min-width:108px;max-width:230px}.cp-table .cp-open summary{cursor:pointer;margin:2px 0}.cp-table td.cp-open a{display:block;overflow-wrap:anywhere}.cp-section{margin:0 0 12px;padding:8px 0 12px;border-bottom:1px solid #dbe2ef}.cp-section h2{font-size:16px;margin:0 0 8px}.cp-section dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px 12px;margin-bottom:10px}.cp-section dt{color:#5a697d}.cp-section dd{margin:2px 0 0;overflow-wrap:anywhere}.cp-section dd,.cp-section a{font-size:12px}.cp-section dd.cp-note{white-space:pre-wrap}.cp-section .cp-linked{margin:8px 0 0;padding-left:18px}.cp-actions{margin-top:10px}.cp-foot{margin-top:8px}.cp-planned{background:#edf6ff;color:#1b4187}.cp-fallback{display:none}
+@media(max-width:767px){.cp-workspace{padding:0 7px 18px}.cp-panel{padding:8px 7px 14px}.cp-workspace .sr-heading{min-height:72px;gap:4px;flex-wrap:wrap;padding:6px 0}.cp-workspace .sr-heading h1{font-size:16px}.cp-tools{gap:4px}.cp-workspace .cp-tools .sr-primary{padding-inline:5px;min-height:27px}.cp-filters{gap:6px}.cp-filters>div{flex:1 1 44%}.cp-filters input,.cp-filters select{width:100%}.cp-table{min-width:0}.cp-table th,.cp-table td{height:auto;white-space:normal}.cp-table td.cp-open{grid-column:1/-1;min-width:0;max-width:none}.cp-table .cp-num,.cp-table .cp-date{text-align:left}.cp-table .cp-no-demand{display:none}.cp-tabs a{padding-inline:4px}}
+@media print{@page{size:A4 portrait;margin:9mm}.cp-workspace{padding:0}.cp-workspace::before,.cp-tools,.cp-section,.cp-toolbar,.cp-grid,.cp-foot{display:none!important}.cp-workspace .sr-heading{min-height:0;padding:0;margin-bottom:10px;color:#111}.cp-workspace .sr-heading span{display:none}.cp-panel{padding:0;border:0;box-shadow:none}.cp-fallback{display:table;width:100%;border-collapse:collapse;font-size:9pt}.cp-fallback td,.cp-fallback th{padding:4px;border:1px solid #b2bac2;overflow-wrap:anywhere}.cp-fallback tr{break-inside:avoid}}
+@media(max-width:767px){.wrap table.cp-table:not(.finance-table) tbody td.cp-no-demand{display:none}}
+@media print{.cp-workspace .cp-fallback{display:table!important}.cp-workspace .cp-fallback thead{display:table-header-group!important}.cp-workspace .cp-fallback tbody{display:table-row-group!important}.cp-workspace .cp-fallback tr{display:table-row!important}.cp-workspace .cp-fallback td,.cp-workspace .cp-fallback th{display:table-cell!important}}
+</style>
+<section class="sr-workspace rc-workspace cp-workspace">
+  <header class="sr-heading"><div><a class="cp-source" href="{% url 'customer_order_list' %}">客户订单</a><h1>客户采购计划</h1></div>
+    <div class="cp-tools">{% if not printing %}
+      {% if writable %}<a class="sr-primary" href="?{{ base_query }}&amp;edit=new#cp-editor">＋新增计划</a>{% endif %}
+      <a class="sr-primary" href="?{{ base_query }}&amp;format=xlsx">导出 Excel</a>
+      <a class="sr-primary" href="?{{ base_query }}&amp;format=print">打印</a>
+    {% else %}<button type="button" class="sr-primary" onclick="window.print()">打印</button><a href="{{ back_url }}" class="sr-primary">返回计划</a>{% endif %}</div>
+  </header>
+  <div class="sr-panel cp-panel">
+    {% if editor %}<section class="cp-section" id="cp-editor"><h2>{% if editor.instance.pk %}编辑计划{% else %}新增计划{% endif %}</h2>
+      <form method="post">{% csrf_token %}{% include 'inventory/tables/fields.html' with form=editor %}
+        <div class="cp-actions"><button class="sr-primary" name="action" value="save">保存计划</button><a href="{{ back_url }}">取消</a></div>
+      </form>
+    </section>{% endif %}
+    {% if selected %}<section class="cp-section" id="cp-detail"><h2>计划明细 · {{ selected.reference }}</h2>
+      <dl>
+        <div><dt>客户</dt><dd>{{ selected.customer }}</dd></div><div><dt>产品</dt><dd>{{ selected.product.code }} · {{ selected.product.name }}</dd></div>
+        <div><dt>客户产品编码</dt><dd>{{ selected.customer_code|default:'—' }}</dd></div><div><dt>旧产品编码</dt><dd>{{ selected.legacy_code|default:'—' }}</dd></div>
+        <div><dt>规格型号</dt><dd>{{ selected.specification|default:selected.product.material_specification|default:'—' }}</dd></div>
+        <div><dt>创建时间</dt><dd>{{ selected.created_at|date:'Y-m-d H:i'|default:'历史记录未登记' }}</dd></div>
+        <div><dt>预计交货日</dt><dd>{{ selected.expected_date|date:'Y-m-d' }}</dd></div>
+        <div><dt>需求数</dt><dd>{{ selected.quantity|floatformat:'-3' }} {{ selected.product.unit }}</dd></div>
+        <div><dt>已制单数</dt><dd>{{ selected.ordered|floatformat:'-3' }}</dd></div><div><dt>已交数</dt><dd>{{ selected.shipped|floatformat:'-3' }}</dd></div>
+        <div><dt>未交数</dt><dd>{{ selected.pending|floatformat:'-3' }}</dd></div><div><dt>计划状态</dt><dd>{{ selected.get_status_display }}</dd></div>
+        <div><dt>查看状态</dt><dd>{% if selected.viewed_at %}{{ selected.viewed_by|default:'已查看' }} · {{ selected.viewed_at|date:'Y-m-d H:i' }}{% else %}未查看{% endif %}</dd></div>
+        <div><dt>备注</dt><dd class="cp-note">{{ selected.note|default:'—' }}</dd></div>
+      </dl>
+      {% if linked_lines %}<strong>来源订单</strong><ul class="cp-linked">{% for line in linked_lines %}<li><a href="{% url 'customer_order_detail' line.order_id %}">{{ line.order.order_no }}</a> · {{ line.order.get_status_display }} · {{ line.get_po_state_display }} · {{ line.quantity|floatformat:'-3' }} {{ selected.product.unit }}</li>{% endfor %}</ul>{% endif %}
+      {% if writable %}<div class="cp-actions">
+        <a class="sr-primary" href="?{{ base_query }}&amp;plan={{ selected.pk }}&amp;edit={{ selected.pk }}#cp-editor">编辑计划</a>
+        {% if selected.status == 'confirmed' %}<a class="sr-primary" href="{% url 'customer_order_create' %}?plan={{ selected.pk }}">转正式订单</a>{% endif %}
+        {% if not selected.viewed_at %}<form method="post">{% csrf_token %}<button class="sr-primary" name="action" value="view">标记已查看</button></form>{% endif %}
+        {% if can_delete and not linked_lines %}<form method="post" onsubmit="return confirm('确认删除此客户采购计划？');">{% csrf_token %}<button class="btn btn-danger btn-sm" name="action" value="delete">删除计划</button></form>{% endif %}
+      </div>{% endif %}
+    </section>{% endif %}
+    {% if not printing %}<div class="cp-toolbar">
+      <form class="rc-filters cp-filters" method="get"><input type="hidden" name="view" value="{% if monthly %}month{% else %}week{% endif %}">
+        {% for field in filter %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+        <button class="sr-primary" type="submit">查询</button>
+      </form>
+      {% if filter.errors %}<ul class="rc-errors" role="alert">{% for field in filter %}{% for error in field.errors %}<li>{{ field.label }}：{{ error }}</li>{% endfor %}{% endfor %}</ul>{% endif %}
+      <nav class="cp-tabs" aria-label="计划周期"><div><a href="{{ week_url }}"{% if not monthly %} aria-current="page"{% endif %}>周产品计划</a><a href="{{ month_url }}"{% if monthly %} aria-current="page"{% endif %}>月产品计划</a></div>
+        <div><a href="{{ previous_period }}" aria-label="上一周期">‹</a><span>{{ beginning|date:'Y-m-d' }} 至 {{ ending|date:'Y-m-d' }}</span><a href="{{ next_period }}" aria-label="下一周期">›</a></div>
+      </nav>
+    </div>{% else %}<p>{{ beginning|date:'Y-m-d' }} 至 {{ ending|date:'Y-m-d' }} · 全部筛选结果：{{ page.paginator.count }} 组</p>{% endif %}
+    <div class="sr-grid cp-grid" role="region" tabindex="0" aria-label="客户产品需求日期表">
+      <table class="sr-table rc-table cp-table"><thead><tr>
+        {% for label in headers %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">计划明细</th>
+        {% for day in days %}<th class="cp-date" scope="col" title="{{ day|date:'Y-m-d' }}">{{ day|date:'m-d' }}</th>{% endfor %}
+      </tr></thead><tbody>
+        {% for row in rows %}<tr data-plan-group>
+          {% for value in row.cells %}<td data-label="{% cycle '序号' '客户' '产品编码' '客户产品编码' '旧产品编码' '产品名称' '规格型号' '单位' '需求汇总' '已制单数' '未交数' '查看状态' %}"{% if forloop.counter >= 9 and forloop.counter <= 11 %} class="cp-num"{% endif %}>{% if forloop.counter >= 9 and forloop.counter <= 11 %}{{ value|floatformat:'-3' }}{% else %}{{ value|default_if_none:'—' }}{% endif %}</td>{% endfor %}
+          <td class="cp-open" data-label="计划明细">{% if row.plans|length == 1 %}<a href="?{{ base_query }}&amp;plan={{ row.plan.pk }}#cp-detail">{{ row.plan.reference }}</a>{% else %}<details><summary>{{ row.plans|length }} 条计划</summary>{% for plan in row.plans %}<a href="?{{ base_query }}&amp;plan={{ plan.pk }}#cp-detail">{{ plan.reference }} · {{ plan.expected_date|date:'m-d' }}</a>{% endfor %}</details>{% endif %}</td>
+          {% for day, quantity in row.day_cells %}<td data-label="{{ day|date:'m-d' }} 需求" class="cp-date {% if quantity != None %}cp-planned{% else %}cp-no-demand{% endif %}">{% if quantity != None %}{{ quantity|floatformat:'-3' }}{% else %}–{% endif %}</td>{% endfor %}
+        </tr>{% empty %}<tr class="sr-empty"><td colspan="{{ days|length|add:13 }}">{% if filter.errors %}请检查筛选条件{% else %}当前周期没有符合条件的计划{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% if printing %}<table class="cp-fallback"><thead><tr><th>客户 / 计划</th><th>产品名称 / 编码</th><th>产品规格</th><th>预计交货日</th><th>需求</th><th>已制单</th><th>未交</th><th>状态</th></tr></thead><tbody>
+      {% for row in rows %}{% for plan in row.plans %}<tr><td>{{ plan.customer }}<br>{{ plan.reference }}</td><td>{{ plan.product.name }}<br>{{ plan.product.code }}{% if plan.customer_code %} / {{ plan.customer_code }}{% endif %}{% if plan.legacy_code %} / {{ plan.legacy_code }}{% endif %}</td><td>{{ row.spec|default:"—" }}</td><td>{{ plan.expected_date|date:'Y-m-d' }}</td><td>{{ plan.quantity|floatformat:'-3' }} {{ plan.product.unit }}</td><td>{{ plan.ordered|floatformat:'-3' }}</td><td>{{ plan.pending|floatformat:'-3' }}</td><td>{{ plan.get_status_display }}<br>{% if plan.viewed_at %}已查看{% else %}未查看{% endif %}</td></tr>{% endfor %}{% empty %}<tr><td colspan="8">当前周期没有符合条件的计划</td></tr>{% endfor %}
+    </tbody></table>{% else %}<footer class="sr-footer cp-foot"><span>第 {{ page.start_index }} 至 {{ page.end_index }} 组，共 {{ page.paginator.count }} 组</span>
+      <nav aria-label="采购计划分页">{% if page.has_previous %}<a href="?{{ base_query }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}<span aria-current="page">{{ page.number }}</span>{% if page.has_next %}<a href="?{{ base_query }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</nav>
+    </footer>{% endif %}
+  </div>
+</section>
+{% endblock %}

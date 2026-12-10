@@ -1,0 +1,32 @@
+{% extends 'inventory/base.html' %}
+{% block title %}采购月度对账明细 - {{ brand_name }}{% endblock %}
+{% block content %}<section class="card">
+  <h1>采购月度对账明细</h1>
+  <p>{{ month|date:'Y-m' }} · {{ supplier.code }} {{ supplier.name }} · {{ record.get_status_display }}</p>
+  <div class="jbr-toolbar"><a class="btn btn-ghost" href="{{ back }}">返回月度对账单</a>
+    {% if record.attachment %}<a class="btn btn-ghost" href="{% url 'purchase_monthly_attachment' record.pk %}">下载供应商确认附件</a>{% endif %}
+  </div>
+  {% if changed %}<p role="alert" class="errorlist">送货、退货或价格明细已变化。下表保留提交时的快照；请退回或重新打开后复核。</p>{% endif %}
+  {% if totals.3 %}<p role="alert" class="errorlist">{{ totals.3 }} 条明细缺少单价，补齐前不能提交。</p>{% endif %}
+  {% if undated %}<p role="alert">以下实退没有完整的分次日期，未自动扣减：{% for entry in undated %}<a href="{% url 'supplier_return_detail' entry.pk %}">{{ entry.reference }}</a>{% if not forloop.last %}、{% endif %}{% endfor %}</p>{% endif %}
+  <dl class="jbr-fields">
+    <div><dt>送货合计（人民币）</dt><dd>{{ totals.0 }}</dd></div><div><dt>实退扣减</dt><dd>{{ totals.1 }}</dd></div>
+    <div><dt>统计净额</dt><dd>{% if totals.3 %}待补价{% else %}{{ totals.2 }}{% endif %}</dd></div>
+    <div><dt>付款金额</dt><dd>{{ record.payable|default_if_none:'—' }}</dd></div><div><dt>供应商附件金额</dt><dd>{{ record.supplier_amount|default_if_none:'—' }}</dd></div>
+    <div><dt>本月实际付款（按付款日）</dt><dd>{{ paid|default_if_none:'—' }}</dd></div><div><dt>账期</dt><dd>{{ record.terms|default:supplier.payment_terms|default:'—' }}</dd></div>
+    <div><dt>修改付款金额原因</dt><dd>{{ record.payable_reason|default:'—' }}</dd></div><div><dt>供应商意见</dt><dd>{{ record.supplier_note|default:'—' }}</dd></div>
+  </dl>
+  <h2>送货与实退明细</h2>
+  <div style="overflow:auto"><table><thead><tr><th>日期</th><th>送货 / 退货单</th><th>采购单</th><th>物料名称</th><th>物料规格</th><th>数量</th><th>单位</th><th>单价</th><th>税率</th><th>含税单价</th><th>金额</th></tr></thead><tbody>
+    {% for row in lines %}<tr><td data-label="日期">{{ row.day }}</td><td data-label="送货 / 退货单">{% if row.url %}<a href="{{ row.url }}">{{ row.doc|default:'查看明细' }}</a>{% else %}{{ row.doc|default:'—' }}{% endif %}</td>
+      <td data-label="采购单">{% if row.purchase_url %}<a href="{{ row.purchase_url }}">{{ row.order|default:'查看采购原单' }}</a>{% else %}{{ row.order|default:'—' }}{% endif %}</td>
+      <td data-label="物料名称">{{ row.code }} {{ row.name }}</td><td data-label="物料规格">{{ row.specification|default:"—" }}</td><td data-label="数量">{{ row.quantity }}</td><td data-label="单位">{{ row.unit }}</td><td data-label="单价">{{ row.price|default_if_none:'—' }}</td><td data-label="税率">{{ row.rate|default_if_none:'—' }}</td><td data-label="含税单价">{{ row.tax_price|default_if_none:'—' }}</td><td data-label="金额">{{ row.amount|default_if_none:'—' }}</td></tr>
+    {% empty %}<tr><td colspan="11">无明细</td></tr>{% endfor %}</tbody></table></div>
+  {% if payments %}<h2>实际付款流水</h2><ul>{% for payment in payments %}<li>{{ payment.pay_date|date:'Y-m-d' }} · {{ payment.amount }} ·
+    {% if payment.purchase_order_id %}<a href="{% url 'purchase_detail' payment.purchase_order_id %}">{{ payment.purchase_order.order_no }}</a>{% else %}<a href="{% url 'inbound_detail' payment.order_id %}">{{ payment.order.order_no }}</a>{% endif %}
+  </li>{% endfor %}</ul>{% endif %}
+  {% for action, label, form in forms %}<details {% if failed.0 == action %}open{% endif %}>
+    <summary>{{ label }}</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="{{ action }}">{{ form.as_p }}<button class="btn btn-primary" type="submit">{{ label }}</button></form>
+  </details>{% endfor %}
+  {% if history %}<h2>确认与修改记录</h2><ol>{% for step in history %}<li>{{ step.created_at|date:'Y-m-d H:i' }} · {{ step.actor }} · {{ step.label }}{% if step.note %} · {{ step.note }}{% endif %}{% if step.evidence.reason %} · {{ step.evidence.reason }}{% endif %}</li>{% endfor %}</ol>{% endif %}
+</section>{% endblock %}

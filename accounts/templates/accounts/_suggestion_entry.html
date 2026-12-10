@@ -1,0 +1,81 @@
+<li class="entry" id="suggestion-{{ entry.pk }}">
+  <div class="entry-header">
+    {% if user.is_admin_role and not outside_page %}
+      <input type="checkbox" form="suggestion-delete" name="ids" value="{{ entry.pk }}" aria-label="选择留言 {{ entry.pk }}">
+    {% endif %}
+    {% if entry.handled_at %}<span class="badge ok">已处理</span>{% else %}<span class="badge adjust">未处理</span>{% endif %}
+    <span class="meta">{{ entry.author_name }} · <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:'Y-m-d H:i:s' }}</time></span>
+    <div class="entry-actions">
+    {% if user.is_admin_role %}
+      <button class="btn btn-ghost btn-sm delete-one" type="submit" form="suggestion-delete"
+              {% if outside_page %}formaction="{% url 'suggestion_delete' %}?status=all&amp;page={{ page.number }}"{% endif %}
+              name="single" value="{{ entry.pk }}" aria-label="删除留言 {{ entry.pk }}">删除</button>
+    {% endif %}
+    <details{% if reply_failed_pk == entry.pk %} open{% endif %}>
+      <summary class="btn btn-ghost btn-sm">回复</summary>
+      <form class="suggestion-reply-form" method="post"
+            action="{% url 'suggestion_reply' entry.pk %}?status={{ status }}&amp;page={{ page.number }}">
+        {% csrf_token %}
+        <label for="reply-{{ entry.pk }}">回复内容</label>
+        <textarea id="reply-{{ entry.pk }}" name="content" rows="3" required>{% if reply_failed_pk == entry.pk %}{{ reply_form.content.value|default_if_none:'' }}{% endif %}</textarea>
+        {% if reply_failed_pk == entry.pk %}{{ reply_form.content.errors }}{% endif %}
+        <button class="btn btn-primary btn-sm" type="submit">提交回复</button>
+      </form>
+    </details>
+    </div>
+  </div>
+  {% if entry.content|length > 600 %}
+    <details class="entry-body">
+      <summary>留言正文<span class="message body-preview">{{ entry.content|truncatechars:240 }}</span></summary>
+      <p class="message">{{ entry.content }}</p>
+    </details>
+  {% else %}
+    <p class="message">{{ entry.content }}</p>
+  {% endif %}
+  {% with attachments=entry.attachments.all %}
+    {% if attachments %}
+      <ul class="attachments" aria-label="留言附件">
+        {% for attachment in attachments %}
+          <li><a href="{% url 'suggestion_attachment_download' attachment.pk %}">{{ attachment.original_name }}</a> <span class="meta">{{ attachment.size|filesizeformat }}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+  {% if entry.handled_at %}
+    <div class="reply">
+      <div class="meta">{{ entry.handler_name }} 已处理 · <time datetime="{{ entry.handled_at|date:'c' }}">{{ entry.handled_at|date:'Y-m-d H:i:s' }}</time></div>
+      {% if entry.resolution %}<p class="message">{{ entry.resolution }}</p>{% endif %}
+    </div>
+  {% endif %}
+  {% for reply in entry.replies.all %}
+    <div class="reply conversation-reply">
+      <div class="meta">{{ reply.author_name }} 回复 · <time datetime="{{ reply.created_at|date:'c' }}">{{ reply.created_at|date:'Y-m-d H:i:s' }}</time></div>
+      <p class="message">{{ reply.content }}</p>
+    </div>
+  {% endfor %}
+  {% if user.is_admin_role %}
+    {% url 'suggestion_resolve' entry.pk as resolve_url %}
+    {% if entry.handled_at %}
+      <form method="post" action="{{ resolve_url }}?status={{ status }}&amp;page={{ page.number }}">
+        {% csrf_token %}
+        {% if failed_pk == entry.pk %}{{ resolution_form.errors }}{% endif %}
+        <button class="btn btn-ghost btn-sm" type="submit" name="action" value="reopen">重新打开</button>
+      </form>
+    {% else %}
+      <form class="quick-handle" method="post" action="{{ resolve_url }}?status={{ status }}&amp;page={{ page.number }}">
+        {% csrf_token %}
+        <button class="btn btn-primary btn-sm" type="submit" name="action" value="handle">标记已处理</button>
+      </form>
+      <details{% if failed_pk == entry.pk %} open{% endif %}>
+        <summary>填写处理说明</summary>
+        <form class="resolution" method="post" action="{{ resolve_url }}?status={{ status }}&amp;page={{ page.number }}">
+          {% csrf_token %}
+          <label for="resolution-{{ entry.pk }}">处理说明（选填）</label>
+          <textarea id="resolution-{{ entry.pk }}" name="resolution" rows="2" maxlength="1000">{% if failed_pk == entry.pk %}{{ resolution_form.resolution.value|default_if_none:'' }}{% endif %}</textarea>
+          {% if failed_pk == entry.pk %}{{ resolution_form.resolution.errors }}{{ resolution_form.action.errors }}{% endif %}
+          <button class="btn btn-primary btn-sm" type="submit" name="action" value="handle">保存说明并标记已处理</button>
+        </form>
+      </details>
+    {% endif %}
+  {% endif %}
+</li>

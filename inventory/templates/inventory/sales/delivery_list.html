@@ -1,0 +1,75 @@
+{% extends "inventory/base.html" %}
+{% block title %}送货单 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>送货单（销售出库）</h2>
+  <form method="get" class="filterbar">
+    <div class="field"><label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="送货单号 / 销售订单号 / 客户 / 联系人"></div>
+    <div class="field"><label>客户</label>
+      <select name="customer"><option value="">全部</option>
+        {% for c in customers %}<option value="{{ c.pk }}" {% if selected_customer|stringformat:"s" == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>收款状态</label>
+      <select name="status"><option value="">全部</option>
+        <option value="unpaid" {% if status == 'unpaid' %}selected{% endif %}>未收款</option>
+        <option value="partial" {% if status == 'partial' %}selected{% endif %}>部分收款</option>
+        <option value="paid" {% if status == 'paid' %}selected{% endif %}>已收款</option>
+      </select></div>
+    <div class="field"><label>从</label><input type="date" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label>到</label><input type="date" name="to" value="{{ date_to }}"></div>
+    <button class="btn btn-primary">查询</button>
+    <a href="{% url 'delivery_list' %}" class="btn btn-ghost">重置</a>
+  </form>
+  <div class="jbr-toolbar no-print">
+    {% if user.is_sales %}<a href="{% url 'delivery_create' %}" class="btn btn-primary">＋新增送货单</a>{% endif %}
+    <a href="{% url 'table_data' 'deliveries' %}?format=xlsx" class="btn btn-ghost">导出 Excel</a>
+    <button type="button" class="btn btn-ghost" onclick="window.print()">打印</button>
+  </div>
+
+  <div class="summary-panel">
+    <div class="box"><div class="k">当前列表金额合计</div><div class="v">¥{{ total_amount }}</div></div>
+    <div class="box"><div class="k">其中未收金额</div><div class="v" style="color:#dc2626">¥{{ unpaid_amount }}</div></div>
+  </div>
+
+  {% if rows %}
+  <table>
+    <thead><tr><th>送货单号</th><th>日期</th><th>客户</th><th>销售订单号</th><th>送货地址</th>
+      <th class="num">数量</th><th class="num">金额</th><th class="num">已收</th><th class="num">未收</th><th>状态</th><th>{% if user.is_sales %}<a class="btn btn-ghost btn-sm" href="{% url 'delivery_create' %}">+ 新建送货单</a>{% endif %}</th></tr></thead>
+    <tbody>
+      {% for o in rows %}
+      <tr>
+        <td><a href="{% url 'delivery_detail' o.pk %}" style="color:#2563eb">{{ o.delivery_no|default:o.order_no }}</a></td>
+        <td>{{ o.outbound_date }}</td>
+        <td>{{ o.customer.name|default:"-" }}</td>
+        <td>{{ o.sales_order_no|default:"-" }}</td>
+        <td>{{ o.delivery_address|truncatechars:18|default:"-" }}</td>
+        <td class="num">{{ o.total_qty }}</td>
+        <td class="num">{{ o.total_amount }}</td>
+        <td class="num">{{ o.received_amount }}</td>
+        <td class="num {% if o.unpaid_amount > 0 %}low{% endif %}">{{ o.unpaid_amount }}</td>
+        <td>{% if o.payment_status == 'paid' %}<span class="badge ok">已收款</span>
+            {% elif o.payment_status == 'partial' %}<span class="badge adjust">部分收款</span>
+            {% else %}<span class="badge low">未收款</span>{% endif %}</td>
+      <td><div class="act">
+          <a href="{% url 'delivery_detail' o.pk %}">详情</a>
+          <a href="{% url 'delivery_edit' o.pk %}">编辑</a>
+          {% if o.unpaid_amount > 0 %}<a href="{% url 'receipt_create' o.pk %}">收款</a>{% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'delivery_delete' o.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除送货单 {{ o.delivery_no|default:o.order_no }}？\n库存会自动退回（记一笔「送货单作废」流水），收款记录与明细一并删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">📋</div><p>没有符合条件的送货单</p></div>
+  {% endif %}
+</div>
+{% endblock %}

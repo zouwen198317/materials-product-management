@@ -1,0 +1,68 @@
+{% extends 'inventory/base.html' %}
+{% block title %}月度对账单 - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/procurement/return_styles.html' %}
+{% include 'inventory/procurement/supplier_reconcile_styles.html' %}
+<style>
+.pm-workspace{padding-inline:15px 10px}.pm-workspace .sr-heading{min-height:62px}.pm-workspace .sr-heading h1{font-size:20px}.pm-panel{padding:11px 23px 44px;min-height:277px}.pm-filters{gap:8px 14px;margin:0 5px 15px}.pm-filters input,.pm-filters select{width:96px;height:31px;color:#42546a;border:1px solid #e7ecf2;border-radius:4px;padding:3px 6px;font:inherit;background:white}.pm-filters #id_operator{width:72px}.pm-filters #id_status{width:117px}.pm-workspace .pm-filters .sr-primary{height:31px;width:44px}.pm-table{min-width:1650px;table-layout:auto;font-size:10px}.pm-table td,.pm-table th{height:38px;padding:5px 7px;white-space:normal}.pm-table th{font-weight:500}.pm-table td{height:47px}.pm-table th:first-child,.pm-table td:first-child{text-align:center;width:52px}.pm-table th:last-child{width:11%}.pm-table .sr-primary{min-height:24px}.pm-table .pm-open{color:white;padding:3px 7px}.pm-table tbody tr[data-month-row]{cursor:pointer;color:#4d6075}.pm-table tbody tr[data-month-row]:hover,.pm-table tbody tr[data-month-row]:focus-within{background:#acbccb;color:#23394f}.pm-workspace .pm-missing{color:#a62d31}.pm-footer{margin-top:10px}
+.pm-filters select{min-width:0}.pm-filters #id_month{width:140px}
+@media(max-width:767px){.pm-workspace{padding-inline:8px}.pm-workspace .sr-heading{min-height:57px}.pm-workspace .sr-heading h1{font-size:16px}.pm-panel{min-height:0;padding:9px 8px 16px}.pm-filters{margin-inline:0;gap:6px}.pm-filters .pm-status{flex-basis:100%}.pm-filters #id_operator,.pm-filters #id_status,.pm-filters input{width:100%;min-width:0}.pm-table{min-width:0}.pm-table td{height:auto}.pm-table .pm-opinion,.pm-table .pm-actions{grid-column:1/-1}.pm-table td:first-child{width:auto;text-align:left}}
+@media(max-width:370px){.pm-filters .pm-month{flex-basis:100%}}
+</style>
+<section class="sr-workspace rc-workspace pm-workspace" aria-labelledby="pm-title">
+  <header class="sr-heading"><div><h1 id="pm-title">月度对账单</h1><span>月度对账单报表</span></div>
+    <button class="sr-primary" type="submit" form="pm-export" name="fmt" value="xlsx">导出</button>
+  </header>
+  <div class="sr-panel rc-panel pm-panel">
+    <form class="rc-filters pm-filters" method="get" aria-label="筛选采购月度对账">
+      <input type="hidden" name="size" value="{{ size }}">
+      <div><label for="{{ form.supplier.id_for_label }}">供应商:</label>{{ form.supplier }}</div>
+      <div class="pm-month"><label for="{{ form.month.id_for_label }}">月份:</label>{{ form.month }}</div>
+      <div class="pm-status"><label for="{{ form.operator.id_for_label }}">状态:</label>{{ form.operator }}<label class="sr-visually-hidden" for="{{ form.status.id_for_label }}">确认状态</label>{{ form.status }}</div>
+      <div><label for="{{ form.buyer.id_for_label }}">采购员:</label>{{ form.buyer }}</div>
+      <div><label for="{{ form.terms.id_for_label }}">账期:</label>{{ form.terms }}</div>
+      <button class="sr-primary" type="submit" aria-label="查询" title="查询"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button>
+    </form>
+    {% if form.errors %}<ul class="rc-errors" role="alert">{% for field in form %}{% for error in field.errors %}<li>{{ field.label }}：{{ error }}</li>{% endfor %}{% endfor %}</ul>{% endif %}
+    <form method="get" id="pm-export">{% for key, value in fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <div class="sr-grid" role="region" tabindex="0" aria-label="采购月度对账明细">
+        <table class="sr-table rc-table pm-table" data-compact-list>
+          <thead><tr><th scope="col"><input id="pm-all" type="checkbox" aria-label="全选本页" title="全选本页"></th>{% for label in headers %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">操作</th></tr></thead>
+          <tbody>{% for supplier_id, url, cells in page %}<tr data-month-row>
+            <td data-label="选择"><input type="checkbox" name="selected" value="{{ supplier_id }}" aria-label="选择本条记录"></td>
+            {% for label, value in cells %}<td data-label="{{ label }}"{% if '意见' in label or '原因' in label %} class="pm-opinion"{% endif %}>
+              {% if label == '统计金额' and value == None %}<span class="pm-missing">待补价</span>{% elif value == None or value == '' %}<span class="sr-unknown">—</span>
+              {% elif label == '开始时间' or label == '结束时间' %}{{ value|date:'Y-m-d' }}{% else %}{{ value }}{% endif %}</td>{% endfor %}
+            <td class="pm-actions" data-label="操作"><a class="sr-primary pm-open" href="{{ url }}" aria-label="查看月度对账明细">操作 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></td>
+          </tr>{% empty %}<tr class="sr-empty"><td colspan="{{ colspan }}">{% if form.errors %}请检查筛选条件{% else %}表中数据为空{% endif %}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </form>
+    <footer class="sr-footer rc-footer pm-footer"><div><span>显示第 {{ page.start_index }} 至 {{ page.end_index }} 项结果，共 {{ page.paginator.count }} 项</span>
+      <form method="get" aria-label="每页条数">{% for key, value in fields %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label for="pm-size">显示</label><select name="size" id="pm-size" onchange="this.form.submit()">{% for value in sizes %}<option value="{{ value }}"{% if size == value %} selected{% endif %}>{{ value }}</option>{% endfor %}</select> 项结果 <noscript><button type="submit">确定</button></noscript>
+      </form></div><nav aria-label="月度对账分页">
+      {% if page.has_previous %}<a href="?{{ params }}&amp;page=1" aria-label="首页">«</a><a href="?{{ params }}&amp;page={{ page.previous_page_number }}" aria-label="上一页">‹</a>{% else %}<span aria-disabled="true">«</span><span aria-disabled="true">‹</span>{% endif %}
+      {% for n in pages %}{% if n == page.number %}<span aria-current="page">{{ n }}</span>{% elif n %}<a href="?{{ params }}&amp;page={{ n }}">{{ n }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}
+      {% if page.has_next %}<a href="?{{ params }}&amp;page={{ page.next_page_number }}" aria-label="下一页">›</a><a href="?{{ params }}&amp;page={{ page.paginator.num_pages }}" aria-label="末页">»</a>{% else %}<span aria-disabled="true">›</span><span aria-disabled="true">»</span>{% endif %}
+    </nav></footer>
+  </div>
+</section>
+<script>
+const monthlyTable = document.querySelector('.pm-table');
+const monthlyAll = document.querySelector('#pm-all');
+const monthlyRows = [...monthlyTable.querySelectorAll('[name=selected]')];
+monthlyAll.disabled = !monthlyRows.length;
+monthlyAll.addEventListener('change', () => monthlyRows.forEach(box => { box.checked = monthlyAll.checked; }));
+monthlyTable.addEventListener('change', event => {
+  if (event.target.name !== 'selected') return;
+  const count = monthlyRows.filter(box => box.checked).length;
+  monthlyAll.checked = count === monthlyRows.length;
+  monthlyAll.indeterminate = count > 0 && !monthlyAll.checked;
+});
+monthlyTable.addEventListener('click', event => {
+  if (event.target.closest('a,input,label') || window.getSelection().toString()) return;
+  event.target.closest('[data-month-row]')?.querySelector('a')?.click();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'inventory/base.html' %}
+{% block title %}新建完成计划 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{% if source_order %}新建工程测试计划{% else %}新建完成计划{% endif %} <small>{{ product.code }} · {{ product.name }}</small></h2>
+  {% if source_order %}<p>订单：{{ source_order.order_no }}　客户：{{ source_order.customer.name }}　数量：{{ test_quantity|floatformat:'-3' }} {{ product.unit }}</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    {% include 'inventory/tables/fields.html' %}
+    <div class="form-actions"><button type="submit" class="btn btn-primary">保存完成计划</button>
+    {% if source_order %}<a href="{% url 'order_department_document' source_order.pk 'engineering' %}" class="btn btn-ghost">返回工程测试计划</a>
+    {% else %}<a href="{% url 'product_detail' product.pk %}#completion" class="btn btn-ghost">返回产品</a>{% endif %}</div>
+  </form>
+</section>
+{% endblock %}

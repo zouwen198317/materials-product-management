@@ -1,0 +1,37 @@
+{% extends 'inventory/base.html' %}
+{% block title %}产品测试 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>产品测试</h2>
+  {% if printing %}
+    <p>共 {{ rows|length }} 条</p>
+    {% include 'inventory/_print_button.html' %}
+  {% else %}
+    <form method="get" class="jbr-toolbar no-print">
+      <label>关键词 <input type="search" name="q" value="{{ q }}" maxlength="200" placeholder="产品、批次、客户、订单号"></label>
+      <label>测试状态 <select name="status">
+        <option value="">全部</option>
+        {% for value,label in status_choices %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <button type="submit" class="btn btn-primary">查询</button>
+      <a class="btn btn-ghost" href="{% url 'product_test_list' %}">清除筛选</a>
+      <a class="btn btn-ghost" href="?{{ page_query }}&amp;format=xlsx">导出 Excel</a>
+      <a class="btn btn-ghost" target="_blank" rel="noopener" href="?{{ page_query }}&amp;format=print">打印</a>
+    </form>
+  {% endif %}
+  <table class="jbr-responsive-table">
+    <thead><tr><th>产品名称</th><th>产品规格</th><th>批次</th><th>客户 / 订单</th><th>计划日期</th><th>测试状态</th>{% if not printing %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>{% for row in rows %}
+      <tr>
+        <td data-label="产品">{{ row.plan.product.code }} · {{ row.plan.product.name }}</td><td data-label="产品规格">{{ row.plan.product.material_specification|default:"—" }}</td>
+        <td data-label="批次">{{ row.plan.batch_name }}</td>
+        <td data-label="客户 / 订单">{{ row.plan.customer.name }}{% if row.plan.order %}<br>{{ row.plan.order.order_no }}{% endif %}</td>
+        <td data-label="计划日期">{{ row.plan.due_date|date:'Y-m-d' }}</td>
+        <td data-label="测试状态"><span class="badge {% if row.plan.test_passed and row.plan.report_filed %}ok{% else %}adjust{% endif %}">{{ row.label }}</span></td>
+        {% if not printing %}<td data-label="操作"><a class="btn btn-ghost btn-sm" href="{{ row.url }}">查看测试</a></td>{% endif %}
+      </tr>
+    {% empty %}<tr><td colspan="{% if printing %}6{% else %}7{% endif %}">没有符合条件的测试计划</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if page %}{% include 'inventory/production/_workflow_pager.html' %}{% endif %}
+</section>
+{% endblock %}

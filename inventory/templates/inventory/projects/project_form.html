@@ -1,0 +1,31 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:900px">
+  <h2>{{ title }}</h2>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {{ field }}
+        {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+        {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<div style="color:#dc2626;grid-column:1/-1">{{ e }}</div>{% endfor %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary">保存</button>
+      {% if project %}
+        <a href="{% url 'project_detail' project.pk %}" class="btn btn-ghost">取消</a>
+      {% else %}
+        <a href="{% url 'project_list' %}" class="btn btn-ghost">取消</a>
+      {% endif %}
+    </div>
+  </form>
+  <p style="margin-top:16px;font-size:12px;color:#9ca3af">
+    保存后进入项目页即可直接领料：选择物料、填数量，库存自动扣减并计入该项目材料成本。
+  </p>
+</div>
+{% endblock %}

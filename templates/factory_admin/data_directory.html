@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+
+{% block bodyclass %}{{ block.super }} jbr-admin-panel{% endblock %}
+{% block breadcrumbs %}
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">后台管理</a> &rsaquo; 数据模型</div>
+{% endblock %}
+
+{% block content %}
+  <div class="jbr-admin-sections">
+  {% for title, models in sections %}
+    <section aria-labelledby="model-group-{{ forloop.counter }}">
+      <h2 id="model-group-{{ forloop.counter }}">{{ title }}</h2>
+      <ul class="jbr-admin-links">
+        {% for model in models %}
+          <li><a href="{{ model.admin_url }}">{{ model.name }}<span aria-hidden="true">›</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% empty %}
+    <p>当前账号没有可查看的数据模型。</p>
+  {% endfor %}
+  </div>
+{% endblock %}

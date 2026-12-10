@@ -1,0 +1,54 @@
+{% extends "inventory/base.html" %}
+{% block title %}{% if is_all_departments %}工作台{% else %}{{ department_name }}{% endif %} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+{% include 'inventory/_workspace_tabs.html' %}
+<div class="workspace-heading">
+  <div class="workspace-brandbar">
+    <h1>{% if is_all_departments %}工作台{% else %}{{ department_name }}工作台{% endif %}</h1>
+    <span>{% if is_all_departments %}全部部门{% else %}{{ department_name }}{% endif %}</span>
+  </div>
+</div>
+
+{% if internal_counts %}
+<nav class="jbr-toolbar internal-workspace" aria-label="信息面板">
+  <a class="btn btn-ghost" href="{% url 'internal_inbox' %}">个人信息箱<span class="internal-count" data-unread-personal>（{{ internal_counts.unread }}）</span>{% if internal_counts.sign %} <span class="internal-red internal-count">{{ internal_counts.sign }} 待签核</span>{% endif %}</a>
+  {% for board in internal_boards %}{% if is_all_departments or board.code == department_code %}<a class="btn btn-ghost" href="{{ board.url }}">{{ board.label }}信息面板<span class="internal-count" data-unread-department="{{ board.code }}">（{{ board.unread }}）</span></a>{% endif %}{% endfor %}
+</nav>
+{% endif %}
+
+<div class="workspace-menu">
+  {% if is_all_departments %}
+    {% for section in department_sections %}
+      <section class="workspace-menu-row">
+        <h2 class="workspace-menu-title">{{ section.name }}</h2>
+        <div class="workspace-menu-content">
+          {% for group in section.groups %}
+            <div class="workspace-menu-group">
+              <h3 class="workspace-menu-group-title">{{ group.title }}</h3>
+              <div class="workspace-menu-items">
+                {% for link in group.links %}<a class="workspace-menu-button" href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+          </div>
+      </section>
+    {% endfor %}
+  {% else %}
+  {% url 'product_list' as product_list_url %}
+  {% for group in department_groups %}
+    <section class="workspace-menu-row" aria-labelledby="workspace-group-{{ forloop.counter }}">
+      <h2 class="workspace-menu-title" id="workspace-group-{{ forloop.counter }}">{{ group.title }}</h2>
+      <div class="workspace-menu-items">
+        {% for link in group.links %}
+          <a class="workspace-menu-button" href="{{ link.url }}">{{ link.label }}</a>
+          {% if can_create_workspace_product and link.url == product_list_url %}
+            <a class="workspace-menu-button" href="{% url 'product_create' %}">＋新建产品</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

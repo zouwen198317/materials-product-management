@@ -1,0 +1,28 @@
+<section class="card" id="completion">
+  <h2>完成计划</h2>
+  {% if can_create_completion %}<div class="form-actions"><a href="{% url 'product_completion_create' product.pk %}" class="btn btn-primary">＋新建完成计划</a></div>{% endif %}
+  <table>
+    <thead><tr><th>批次</th><th>客户</th><th>用途</th><th>计划数量</th><th>交期</th><th>客户订单</th><th>出货状态</th><th>回签状态</th></tr></thead>
+    <tbody>
+    {% for plan in plan_page %}
+      <tr>
+        <td data-label="批次"><a href="{% url 'product_completion_detail' product.pk plan.pk %}">{{ plan.batch_name }}</a></td>
+        <td data-label="客户">{{ plan.customer.name }}</td><td data-label="用途">{{ plan.get_purpose_display }}</td>
+        <td data-label="计划数量">{{ plan.quantity|floatformat:'-3' }} {{ product.unit }}</td>
+        <td data-label="交期">{{ plan.due_date|date:'Y-m-d' }}</td>
+        <td data-label="客户订单">{% if plan.order %}<a href="{% url 'customer_order_detail' plan.order_id %}">{{ plan.order.order_no }}</a>{% else %}—{% endif %}</td>
+        <td data-label="出货状态"><span class="badge {{ plan.shipping_badge }}">{{ plan.shipping_label }}</span></td>
+        <td data-label="回签状态">{% if plan.cancelled %}—{% elif plan.signed %}<span class="badge ok">已回签</span>{% elif plan.due_date < completion_today %}<span class="badge low">交期已过，未回签</span>{% else %}<span class="badge adjust">未回签</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="8">暂无完成计划</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if plan_page.has_other_pages %}<nav class="form-actions" aria-label="完成计划分页">
+    {% if plan_page.has_previous %}<a class="btn btn-ghost" href="?plan_page={{ plan_page.previous_page_number }}#completion">上一页</a>{% endif %}
+    <span>第 {{ plan_page.number }} / {{ plan_page.paginator.num_pages }} 页</span>
+    {% if plan_page.has_next %}<a class="btn btn-ghost" href="?plan_page={{ plan_page.next_page_number }}#completion">下一页</a>{% endif %}
+  </nav>{% endif %}
+  {% if recent_orders %}<details style="margin-top:12px"><summary>此产品的最近客户订单</summary>
+    <ul>{% for order in recent_orders %}<li><a href="{% url 'customer_order_detail' order.pk %}">{{ order.order_no }}</a> · {{ order.customer.name }} · {{ order.get_status_display }} · {{ order.order_date|date:'Y-m-d' }}</li>{% endfor %}</ul>
+  </details>{% endif %}
+</section>

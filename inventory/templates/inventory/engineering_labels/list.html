@@ -1,0 +1,49 @@
+{% extends 'inventory/base.html' %}
+{% block title %}标签打印 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>标签打印</h2>
+  <nav class="workspace-tabs" aria-label="标签页面">
+    <a href="{% url 'engineering_label_list' %}" {% if not history %}aria-current="page"{% endif %}>已保存标签</a>
+    <a href="{% url 'engineering_label_list' %}?tab=history" {% if history %}aria-current="page"{% endif %}>打印记录</a>
+  </nav>
+  <form method="get" class="jbr-toolbar" style="margin-top:12px">
+    {% if history %}<input type="hidden" name="tab" value="history">{% endif %}
+    <input type="search" name="q" value="{{ q }}" maxlength="80" aria-label="查找标签" placeholder="{% if history %}客户、供应商、产品、料号、规格{% else %}客户、产品名称、料号{% endif %}">
+    <button class="btn btn-ghost">查询</button>
+    <a class="btn btn-primary" href="{% url 'engineering_label_create' %}">＋ 新建标签</a>
+  </form>
+  {% if history %}
+    <table><thead><tr><th>标签图片</th><th>客户</th><th>产品名称 / 料号</th><th>产品规格</th><th>操作人</th><th>生成时间</th><th>打印状态</th><th>操作</th></tr></thead>
+      <tbody>{% for row in page %}<tr>
+        <td data-label="标签图片"><a href="{% url 'engineering_label_print_detail' row.pk %}"><img src="{% url 'engineering_label_print_image' row.pk %}" loading="lazy" width="72" height="72" alt="{{ row.snapshot.part_number }} 标签图片" style="border:1px solid #d8e0e5"></a></td>
+        <td data-label="客户">{{ row.correction.customer|default:row.snapshot.customer }}</td><td data-label="产品名称 / 料号">{{ row.correction.product_name|default:row.snapshot.product_name }}<br><small>{{ row.correction.part_number|default:row.snapshot.part_number }}</small></td>
+        <td data-label="产品规格">{{ row.correction.specification|default:row.snapshot.specification }}</td>
+        <td data-label="操作人">{{ row.operator_name }}</td><td data-label="生成时间">{{ row.created_at|date:'Y-m-d H:i' }}</td>
+        <td data-label="打印状态">{% if row.confirmed_at %}<span class="badge ok">已确认打印</span>{% else %}<span class="badge role-viewer">已生成打印件</span>{% endif %}{% if row.corrected_at %}<br><small>已更正</small>{% endif %}</td>
+        <td data-label="操作"><div class="jbr-toolbar">
+          <a href="{% url 'engineering_label_print_detail' row.pk %}">查看详情</a>
+          {% if user.can_delete %}<a href="{% url 'engineering_label_print_correct' row.pk %}">更正记录</a><a class="low" href="{% url 'engineering_label_print_delete' row.pk %}">删除记录</a>{% endif %}
+        </div></td>
+      </tr>{% empty %}<tr><td colspan="8">暂无打印记录</td></tr>{% endfor %}</tbody>
+    </table>
+  {% else %}
+    <table><thead><tr><th>客户</th><th>产品名称</th><th>料号</th><th>产品规格</th><th>生产日期</th><th>修改人</th><th>操作</th></tr></thead>
+      <tbody>{% for row in page %}<tr>
+        <td data-label="客户">{{ row.customer }}</td><td data-label="产品名称">{{ row.product_name }}</td><td data-label="料号">{{ row.part_number }}</td><td data-label="产品规格">{{ row.specification }}</td>
+        <td data-label="生产日期">{{ row.production_date|date:'Y-m-d' }}</td><td data-label="修改人">{{ row.updated_by|default_if_none:'—' }}</td>
+        <td data-label="操作"><div class="jbr-toolbar">
+          <a class="btn btn-ghost btn-sm" href="{% url 'engineering_label_edit' row.pk %}">编辑</a>
+          <form method="post" action="{% url 'engineering_label_print' row.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">打印</button></form>
+          {% if user.can_delete %}<a class="low" href="{% url 'engineering_label_delete' row.pk %}">删除标签</a>{% endif %}
+        </div></td>
+      </tr>{% empty %}<tr><td colspan="7">暂无已保存标签</td></tr>{% endfor %}</tbody>
+    </table>
+  {% endif %}
+  {% if page.has_other_pages %}<nav class="jbr-toolbar" aria-label="分页" style="margin-top:12px">
+    {% if page.has_previous %}<a class="btn btn-ghost" href="?tab={% if history %}history{% endif %}&amp;q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-ghost" href="?tab={% if history %}history{% endif %}&amp;q={{ q|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+  </nav>{% endif %}
+</section>
+{% endblock %}

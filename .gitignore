@@ -1,0 +1,14 @@
+.venv/
+venv/
+.local/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+*.sqlite3*
+*.log
+staticfiles/
+media/
+*-private/
+fx-cache/
+.pytest_cache/

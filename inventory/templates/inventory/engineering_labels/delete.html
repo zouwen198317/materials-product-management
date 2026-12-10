@@ -1,0 +1,28 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card" style="max-width:42rem">
+  <h2>{{ title }}</h2>
+  <p style="margin:12px 0;overflow-wrap:anywhere"><strong>{% if job %}记录 #{{ job.pk }} · {% endif %}{{ description }}</strong></p>
+  {% if job %}
+    <p>确认后，仅删除这条打印记录及其图片，不影响已保存标签或其他打印记录。</p>
+  {% elif records %}
+    <p>确认后，删除这张已保存标签，保留它的 {{ records }} 条打印记录及图片。</p>
+  {% else %}
+    <p>确认后，删除这张已保存标签。</p>
+  {% endif %}
+  <form method="post" id="label-delete-form" class="jbr-toolbar" style="margin-top:16px">
+    {% csrf_token %}
+    <button class="btn btn-danger">确认删除</button>
+    <a class="btn btn-ghost" href="{{ cancel_url }}">取消</a>
+  </form>
+  <script>
+    (() => {
+      const form = document.getElementById('label-delete-form');
+      const button = form.querySelector('button');
+      form.addEventListener('submit', () => { button.disabled = true; });
+      window.addEventListener('pageshow', () => { button.disabled = false; });
+    })();
+  </script>
+</section>
+{% endblock %}

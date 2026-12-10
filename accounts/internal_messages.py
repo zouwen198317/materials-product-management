@@ -1,0 +1,64 @@
+"""Transactional site-local messaging; documents keep their own permissions."""
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Count, Exists, OuterRef, Q
+
+from .departments import departments_for_user
+from .models import InternalDecision, InternalDelivery, InternalDepartmentRead, InternalMessage, InternalMessageKind
+
+
+def personal_deliveries(user):
+    rows = InternalDelivery.objects.filter(recipient=user)
+    return rows if user.can_manage_users() else rows.exclude(message__source_kind='registration')
+
+
+def personal_messages(user):
+    direct = personal_deliveries(user).values('message_id')
+    rows = InternalMessage.objects.filter(Q(sender=user) | Q(pk__in=direct))
+    return rows if user.can_manage_users() else rows.exclude(source_kind='registration')
+
+
+def department_deliveries(user):
+    rows = InternalDelivery.objects.filter(department__in=departments_for_user(user))
+    return rows if user.can_manage_users() else rows.exclude(message__source_kind='registration')
+
+
+def department_read_status(user):
+    return Exists(InternalDepartmentRead.objects.filter(user=user, delivery_id=OuterRef('pk')))
+
+
+def department_unread_counts(user):
+    return dict(department_deliveries(user).filter(~department_read_status(user)).order_by()
+                .values('department').annotate(count=Count('pk')).values_list('department', 'count'))
+
+
+def personal_message_counts(user):
+    return personal_deliveries(user).aggregate(
+        unread=Count('pk', filter=Q(read_at__isnull=True)),
+        sign=Count('pk', filter=Q(message__decision=InternalDecision.PENDING) & (
+            Q(message__signer=user, message__kind=InternalMessageKind.REQUEST) |
+            Q(message__kind=InternalMessageKind.WORKFLOW))),
+    )
+
+
+@transaction.atomic
+def publish(*, key, title, body='', sender=None, kind=InternalMessageKind.NOTICE,
+            users=(), departments=(), signer=None, decision='', source=('', None), reference=None, on_create=None,
+            important=False):
+    if getattr(settings, 'DEPLOY_SITE_ID', '') != 'factory':
+        return None
+    message, created = InternalMessage.objects.get_or_create(event_key=key, defaults={
+        'title': title[:160], 'body': body, 'sender': sender, 'sender_name': sender.username if sender else '系统',
+        'kind': kind, 'important': important, 'signer': signer, 'signer_name': signer.username if signer else '', 'decision': decision,
+        'source_kind': source[0], 'source_id': source[1], 'reference': reference,
+    })
+    if created:
+        recipients = set(users) - {None}
+        if signer:
+            recipients.add(signer.pk)
+        targets = [InternalDelivery(message=message, recipient_id=pk) for pk in sorted(recipients)]
+        targets.extend(InternalDelivery(message=message, department=code) for code in sorted(set(departments)))
+        InternalDelivery.objects.bulk_create(targets)
+        if on_create is not None:
+            on_create(message)
+    return message

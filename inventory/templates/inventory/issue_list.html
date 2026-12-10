@@ -1,0 +1,92 @@
+{% extends "inventory/base.html" %}
+{% block title %}出库记录 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>出库记录（领料历史） <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    这里记录已办理的领料出库，可查看每张单据的物料和数量，并按单号、物料或客户查询。
+  </p>
+  <div class="btn-group" style="margin-bottom:16px">
+    <a href="{% url 'issue_create' %}" class="btn btn-primary">+ 新增领料</a>
+    <a href="{% url 'table_data' 'issues' %}?format=xlsx" class="btn btn-ghost">导出 Excel</a>
+    <button type="button" class="btn btn-ghost" onclick="window.print()">打印</button>
+  </div>
+
+  <form method="get" class="filterbar">
+    <div class="field">
+      <label>客户</label>
+      <select name="customer">
+        <option value="">全部客户</option>
+        {% for c in customers %}
+        <option value="{{ c.id }}" {% if selected_customer|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>日期从</label>
+      <input type="date" name="from" value="{{ date_from }}">
+    </div>
+    <div class="field">
+      <label>日期到</label>
+      <input type="date" name="to" value="{{ date_to }}">
+    </div>
+    <div class="field">
+      <label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="单号 / 物料编码或名称 / 客户">
+    </div>
+    <button type="submit" class="btn btn-primary">查询</button>
+    <a href="{% url 'issue_list' %}" class="btn btn-ghost">重置</a>
+  </form>
+
+  {% if orders %}
+  <p style="font-size:13px;color:#6b7280;margin-bottom:10px">
+    共 {{ count }} 张出库单{% if count > orders|length %}（显示最近 {{ orders|length }} 张）{% endif %}，
+    当前列表合计领用 {{ total_qty }} 件
+  </p>
+  <div style="width:100%;overflow-x:auto">
+  <table>
+    <thead><tr><th>出库单号</th><th>日期</th><th>物料名称</th><th>物料规格</th><th>客户</th>
+      <th>领用人</th><th class="num">数量</th><th>用途说明</th><th>经办人</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><a href="{% url 'issue_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.outbound_date }}</td>
+        <td>{% for line in o.lines.all %}<span class="jbr-material-line">{{ line.item.name }} × {{ line.quantity }}</span>{% empty %}—{% endfor %}</td><td>{% for line in o.lines.all %}<span class="jbr-material-line" title="{{ line.item.material_specification }}">{{ line.item.material_specification|default:"—" }}</span>{% empty %}—{% endfor %}</td>
+        <td>{% if o.customer %}{{ o.customer.name }}{% else %}<span style="color:#9ca3af">未指定</span>{% endif %}</td>
+        <td>{{ o.receiver_display }}</td>
+        <td class="num out">-{{ o.total_qty }}</td>
+        <td>{{ o.usage_note|truncatechars:24|default:"-" }}</td>
+        <td>{{ o.operator_display }}</td>
+        <td><div class="act">
+          <a href="{% url 'issue_detail' o.pk %}">详情</a>
+          {% if user.can_outbound %}
+            · <a href="{% url 'issue_edit' o.pk %}">编辑</a>
+          {% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'issue_delete' o.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除领料单 {{ o.order_no }}？\n料会自动退回库存（记一笔「领料单作废」流水），单据明细一并删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon">📤</div>
+    {% if keyword or selected_project or selected_customer or date_from or date_to %}
+      <p>没有符合条件的领料单</p>
+      <p style="margin-top:12px;font-size:13px"><a href="{% url 'issue_list' %}">清除筛选条件</a></p>
+    {% else %}
+      <p>暂时没有出库记录</p>
+      <p style="margin-top:12px;font-size:13px">可使用页面上方「新增领料」建立领料单</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

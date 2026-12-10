@@ -1,0 +1,18 @@
+{% extends "inventory/base.html" %}
+{% block title %}账户统计 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>账户统计 <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <div style="display:flex;justify-content:flex-end;margin:-8px 0 12px"><a class="btn btn-ghost btn-sm" href="?export=xlsx">导出 Excel</a></div>
+  <p style="margin:-8px 0 14px;color:#64748b">余额按该账户的期初余额 + 收入 - 支出计算。建立账户后，新建收支必须选择账户。旧流水未指定账户时会归入“未指定账户”，请编辑流水补充账户后再按账户核对。</p>
+  <form method="post" class="filterbar">{% csrf_token %}
+    <div class="field"><label>新增账户</label><input name="name" maxlength="100" required placeholder="例如：公司基本户"></div>
+    <div class="field"><label>账户类型</label><input name="account_type" maxlength="32" placeholder="银行 / 现金 / 微信"></div>
+    <button class="btn btn-primary" type="submit">新增账户</button>
+  </form>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>账户</th><th>类型</th><th class="num">期初</th><th class="num">收入</th><th class="num">支出</th><th class="num">账面余额</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><td>{% if row.account %}{{ row.account.name }}{% else %}未指定账户{% endif %}</td><td>{{ row.account.account_type|default:'-' }}</td><td class="num">¥{{ row.opening|floatformat:2 }}</td><td class="num">¥{{ row.income|floatformat:2 }}</td><td class="num">¥{{ row.expense|floatformat:2 }}</td><td class="num">¥{{ row.balance|floatformat:2 }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>客户订单明细</title>
+<style>
+@page{size:A3 landscape;margin:10mm}body{font:12px sans-serif;color:#1d2f40;margin:10px}h1{font-size:18px;margin:0 0 7px}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}th,td{border:1px solid #9aaab5;padding:3px;text-align:left;overflow-wrap:anywhere}th{background:#edf4f8}tr{break-inside:avoid}@media print{button{display:none}body{margin:0}}
+</style>
+<button type="button" onclick="window.print()">打印</button>
+<h1>客户订单明细</h1>
+<p>全部筛选结果：{{ count }} 条　数量 {{ totals.quantity|default_if_none:0|floatformat:'-3' }}（混合单位）{% if show_amounts %}　金额 ¥{{ totals.total|default_if_none:0|floatformat:2 }}（未填价不计）{% endif %}</p>
+<table><thead><tr>{% for label in headers %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in rows %}<tr>{% for value in row.cells %}<td>{{ value|default_if_none:'' }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ headers|length }}">没有符合条件的客户订单。</td></tr>{% endfor %}
+</tbody></table></html>

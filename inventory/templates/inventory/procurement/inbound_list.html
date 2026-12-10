@@ -1,0 +1,126 @@
+{% extends "inventory/base.html" %}
+{% block title %}物料入库 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>物料入库 <span style="float:right">{% include "inventory/_print_button.html" %}</span>
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:10px">
+      采购收货入库（单据名：采购入库单）</span>
+  </h2>
+  <form method="get" class="filterbar">
+    <div class="field"><label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="单号 / 供应商 / 采购单号 / 送货单号"></div>
+    <div class="field"><label>供应商</label>
+      <select name="supplier"><option value="">全部</option>
+        {% for s in suppliers %}<option value="{{ s.pk }}" {% if selected_supplier|stringformat:"s" == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label>从</label><input type="date" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label>到</label><input type="date" name="to" value="{{ date_to }}"></div>
+    <button class="btn btn-primary">查询</button>
+    <a href="{% url 'inbound_list' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto;display:flex;gap:10px">
+      <a href="{% url 'inbound_export' %}" class="btn btn-ghost btn-sm">导出 Excel</a>
+      <a href="{% url 'inbound_create' %}" class="btn btn-primary btn-sm">+ 新建物料入库</a>
+    </div>
+  </form>
+
+  <p style="font-size:13px;color:#6b7280;margin-bottom:12px">共 {{ count }} 张{% if user.can_view_purchase_price %}，筛选结果合计金额 ¥{{ total_amount }}{% endif %}</p>
+  {% if orders %}
+  <table>
+    <thead><tr><th>入库单号</th><th>日期</th><th>供应商</th><th>物料名称</th><th>物料规格</th><th>采购单号</th><th>送货单号</th>
+      <th class="num">数量</th>{% if user.can_view_purchase_price %}<th class="num">单价</th><th class="num">金额</th>{% endif %}
+      {% if user.can_view_purchase_price %}<th class="num">已付 / 未付</th><th>付款状态</th><th>约定付款日</th>{% endif %}
+      <th>经办人</th><th>备注</th><th>{% if user.can_inbound %}<a class="btn btn-ghost btn-sm" href="{% url 'inbound_create' %}">+ 新增入库</a>{% endif %}</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><a href="{% url 'inbound_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.inbound_date }}</td>
+        <td>{{ o.supplier.name|default:"-" }}</td>
+        <td>
+          {% for line in o.lines.all %}<span class="jbr-material-line" title="{{ line.item.name }}">{{ line.item.name }}</span>{% empty %}—{% endfor %}
+        </td>
+        <td>{% for line in o.lines.all %}<span class="jbr-material-line" title="{{ line.item.material_specification }}">{{ line.item.material_specification|default:"—" }}</span>{% empty %}—{% endfor %}</td><td>{{ o.purchase_no|default:"-" }}</td>
+        <td>{{ o.receipt_no|default:"-" }}</td>
+        <td class="num">{{ o.total_qty }}</td>
+        {% if user.can_view_purchase_price %}
+        <td class="num" style="white-space:nowrap">{% for line in o.display_price_lines %}{{ line.item.name }}：{% if line.unit_price != None %}¥{{ line.unit_price }}{% else %}—{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+        <td class="num">{{ o.total_amount }}</td>
+        {% endif %}
+        {% if user.can_view_purchase_price %}
+        <td class="num">
+          <span class="in">¥{{ o.paid_amount }}</span>
+          {% if o.unpaid_amount > 0 %}<span class="out"> / ¥{{ o.unpaid_amount }}</span>{% endif %}
+        </td>
+        <td>
+          {% if o.payment_status == 'paid' %}<span class="badge ok">已付清</span>
+          {% elif o.payment_status == 'partial' %}<span class="badge adjust">部分付款</span>
+          {% elif o.payment_status == 'unpaid' %}<span class="badge low">未付款</span>
+          {% else %}<span style="color:#9ca3af">—</span>{% endif %}
+        </td>
+        <td>
+          {% if o.due_date %}
+            {{ o.due_date }}
+            {% if o.is_overdue %}<br><span class="badge low">逾期 {{ o.overdue_days }} 天</span>{% endif %}
+          {% else %}-{% endif %}
+        </td>
+        {% endif %}
+        <td>{{ o.operator_display }}</td>
+        <td>{{ o.note|truncatechars:20|default:"-" }}</td>
+        <td><div class="act">
+          <a href="{% url 'inbound_detail' o.pk %}">详情</a>
+          {% if user.can_view_purchase_price and o.unpaid_amount > 0 %}
+            · <a href="{% url 'payment_create' o.pk %}?next={{ request.get_full_path|urlencode }}">付款</a>
+          {% endif %}
+          {% if user.can_inbound %}
+            · <a href="{% url 'inbound_edit' o.pk %}">编辑</a>
+          {% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'inbound_delete' o.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除入库单 {{ o.order_no }}？\n库存会自动冲回（记一笔「入库单作废」流水），单据明细一并删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="background:#f9fafb">
+        <th colspan="7" style="text-align:right">本页合计（{{ totals.count }} 张）</th>
+        <th class="num">{{ totals.qty }}</th>
+        {% if user.can_view_purchase_price %}
+          <th></th><th class="num">¥{{ totals.amount }}</th>
+          <th class="num" style="white-space:nowrap">
+            <span class="in">已付 ¥{{ totals.paid }}</span><br>
+            <span class="out">未付 ¥{{ totals.unpaid }}</span>
+          </th>
+          <th colspan="5"></th>
+        {% else %}
+          <th colspan="3"></th>
+        {% endif %}
+      </tr>
+      {% if totals_all.count > totals.count %}
+      <tr style="background:#eff6ff">
+        <th colspan="7" style="text-align:right;color:#1e40af">全部合计（{{ totals_all.count }} 张，含未显示的）</th>
+        <th class="num" style="color:#1e40af">{{ totals_all.qty }}</th>
+        {% if user.can_view_purchase_price %}
+          <th></th><th class="num" style="color:#1e40af">¥{{ totals_all.amount }}</th>
+          <th class="num" style="white-space:nowrap;color:#1e40af">
+            <span class="in">已付 ¥{{ totals_all.paid }}</span><br>
+            <span class="out">未付 ¥{{ totals_all.unpaid }}</span>
+          </th>
+          <th colspan="5"></th>
+        {% else %}
+          <th colspan="3"></th>
+        {% endif %}
+      </tr>
+      {% endif %}
+    </tfoot>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">🚚</div><p>还没有物料入库单</p></div>
+  {% endif %}
+</div>
+{% endblock %}

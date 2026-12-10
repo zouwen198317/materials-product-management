@@ -1,0 +1,41 @@
+<tr{% if item.decision == 'pending' %} class="internal-sign-row"{% endif %}>
+  <td data-label="类型"><div>{% include 'accounts/internal/kind_badge.html' %}</div></td>
+  <td data-label="主题">
+    {% if department %}<a href="{% url 'department_message_detail' department item.pk %}">{{ item.title }}</a>
+    {% else %}<a href="{% url 'internal_detail' item.pk %}">{{ item.title }}</a>{% endif %}
+    {% if department and not row.is_read or row.recipient_id and not row.read_at %}<span class="internal-count">未读</span>{% endif %}
+    {% if item.decision == 'pending' %}<span class="internal-count internal-red">待签核</span>{% endif %}
+    {% if row.has_attachments %}<small>附件</small>{% endif %}
+  </td>
+  <td data-label="发件人">{{ item.sender_name }}</td>
+  <td data-label="时间">{{ item.created_at|date:'Y-m-d H:i' }}</td>
+  <td data-label="状态">
+    {% if department %}{% if row.handled %}已处理{% else %}待处理{% endif %}
+    {% elif item.decision %}{{ item.get_decision_display }}
+    {% elif tab == 'sent' %}已发送
+    {% elif row.handled %}已处理{% else %}待处理{% endif %}
+  </td>
+  {% if department %}<td data-label="最后处理人">{{ row.handled_name|default:'—' }}</td>{% endif %}
+  <td data-label="操作"><div class="internal-row-actions">
+    {% if row.has_followup and not row.department_document_url and not row.order_schedule_url and not row.can_sign %}
+      {% if department %}<a class="btn btn-ghost btn-sm" href="{% url 'department_message_detail' department item.pk %}">单据详情</a>
+      {% else %}<a class="btn btn-ghost btn-sm" href="{% url 'internal_detail' item.pk %}">单据详情</a>{% endif %}
+    {% endif %}
+    {% if department %}
+      {% if row.department_document_url %}<a class="btn btn-primary btn-sm" href="{{ row.department_document_url }}">{{ row.department_document_title }}</a>{% endif %}
+      {% if row.test_request_link %}<a class="btn btn-ghost btn-sm" href="{{ row.test_request_link.0 }}">{{ row.test_request_link.1 }}</a>{% endif %}
+      {% if row.order_stock_url %}<a class="btn btn-ghost btn-sm" href="{{ row.order_stock_url }}">查看可发库存</a>{% endif %}
+      {% if row.order_schedule_url %}<a class="btn btn-primary btn-sm" href="{{ row.order_schedule_url }}">转生产排单</a>{% endif %}
+      {% if row.can_handle %}<form method="post" action="{% url 'department_message_detail' department item.pk %}">{% csrf_token %}
+        <input type="hidden" name="listing" value="{{ page_query }}&amp;page={{ page.number }}">
+        {% if row.handled %}<button class="btn btn-ghost btn-sm" name="action" value="reopen">设为待处理</button>{% else %}<button class="btn btn-ghost btn-sm" name="action" value="handle">标记已处理</button>{% endif %}
+      </form>{% endif %}
+      {% if row.can_sign %}<a class="btn btn-ghost btn-sm internal-red" href="{{ row.sign_url }}">{% if item.source_kind == 'registration' %}审核注册{% else %}办理签核{% endif %}</a>{% endif %}
+    {% else %}
+      {% if row.test_request_link %}<a class="btn btn-ghost btn-sm" href="{{ row.test_request_link.0 }}">{{ row.test_request_link.1 }}</a>{% endif %}
+      {% if row.can_sign %}<a class="btn btn-ghost btn-sm internal-red" href="{{ row.sign_url }}">{% if item.source_kind == 'registration' %}审核注册{% else %}办理签核{% endif %}</a>{% endif %}
+      {% if row.recipient_id and not row.read_at %}<form method="post" action="{% url 'internal_read' item.pk %}">{% csrf_token %}<input type="hidden" name="listing" value="{{ page_query }}&amp;page={{ page.number }}"><button class="btn btn-ghost btn-sm" name="action" value="read">标为已读</button></form>{% endif %}
+      {% if row.recipient_id and not item.decision %}<form method="post" action="{% url 'internal_read' item.pk %}">{% csrf_token %}<input type="hidden" name="listing" value="{{ page_query }}&amp;page={{ page.number }}"><button class="btn btn-ghost btn-sm" name="action" value="{% if row.handled %}reopen{% else %}handle{% endif %}">{% if row.handled %}设为待处理{% else %}标记已处理{% endif %}</button></form>{% endif %}
+    {% endif %}
+  </div></td>
+</tr>

@@ -1,0 +1,43 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/_workspace_tabs.html' %}
+<section class="internal-content">
+  <h2>{{ title }}</h2>
+  <div class="jbr-toolbar" aria-label="信息平台操作">
+    <a class="btn btn-primary" href="{% url 'internal_compose' %}{% if department %}?department={{ department }}{% endif %}">＋ 写消息</a>
+    <a class="btn btn-ghost" href="{% url 'internal_documents' %}{% if department %}?department={{ department }}{% endif %}">业务单据与审核</a>
+    <a class="btn btn-ghost" href="{% url 'internal_sign_compose' %}{% if department %}?department={{ department }}{% endif %}">发起签核</a>
+  </div>
+  {% if department and internal_boards|length > 1 %}<nav class="jbr-toolbar internal-tabs" aria-label="选择部门">
+  {% for board in internal_boards %}<a class="btn btn-ghost btn-sm" href="{{ board.url }}"{% if department == board.code %} aria-current="page"{% endif %}>{{ board.label }}<span class="internal-count" data-unread-department="{{ board.code }}">（{{ board.unread }}）</span></a>{% endfor %}</nav>{% endif %}
+  <nav class="jbr-toolbar internal-tabs" aria-label="消息分类">
+    {% if department %}
+      <a class="btn btn-ghost" href="?tab=unread" {% if tab == 'unread' %}aria-current="page"{% endif %}>未读</a>
+      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>待处理</a>
+      <a class="btn btn-ghost" href="?tab=handled" {% if tab == 'handled' %}aria-current="page"{% endif %}>已处理</a>
+      <a class="btn btn-ghost" href="?tab=all" {% if tab == 'all' %}aria-current="page"{% endif %}>全部</a>
+    {% else %}
+      <a class="btn btn-ghost" href="?tab=inbox" {% if tab == 'inbox' %}aria-current="page"{% endif %}>收件箱</a>
+      <a class="btn btn-ghost" href="?tab=unread" {% if tab == 'unread' %}aria-current="page"{% endif %}>未读</a>
+      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>待处理</a>
+      <a class="btn btn-ghost" href="?tab=handled" {% if tab == 'handled' %}aria-current="page"{% endif %}>已处理</a>
+      <a class="btn btn-ghost" href="?tab=sign" {% if tab == 'sign' %}aria-current="page"{% endif %}>待签核{% if internal_counts.sign %} <span class="internal-count internal-red">{{ internal_counts.sign }}</span>{% endif %}</a>
+      <a class="btn btn-ghost" href="?tab=sent" {% if tab == 'sent' %}aria-current="page"{% endif %}>已发送</a>
+    {% endif %}
+  </nav>
+  <form method="get" class="jbr-toolbar">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <label>搜索 <input type="search" name="q" value="{{ q }}" maxlength="160" placeholder="主题或发件人"></label>
+    <button class="btn btn-ghost" type="submit">查询</button>
+  </form>
+  <div class="jbr-scroll"><table class="jbr-responsive-table">
+    <thead><tr><th scope="col">类型</th><th>主题</th><th>发件人</th><th>时间</th><th>状态</th>{% if department %}<th>最后处理人</th>{% endif %}<th>操作</th></tr></thead>
+    <tbody>
+      {% for row in page %}{% with item=row.message|default:row %}{% include 'accounts/internal/list_row.html' %}{% endwith %}
+      {% empty %}<tr><td colspan="{% if department %}7{% else %}6{% endif %}">没有符合条件的消息</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% include 'inventory/production/_workflow_pager.html' %}
+</section>
+{% endblock %}

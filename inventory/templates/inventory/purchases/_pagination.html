@@ -1,0 +1,5 @@
+{% if page.paginator.num_pages > 1 %}<nav class="btn-group no-print" aria-label="分页" style="margin-top:14px">
+  {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">上一页</a>{% endif %}
+  <span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.next_page_number }}">下一页</a>{% endif %}
+</nav>{% endif %}

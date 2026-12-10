@@ -1,0 +1,29 @@
+{% extends "inventory/base.html" %}
+{% block title %}客户订单 - {{ brand_name }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="btn-group" style="justify-content:space-between;margin-bottom:16px">
+    <h2>客户订单</h2>
+    <a class="btn btn-primary" href="{% url 'customer_order_create' %}">+ 新建客户订单</a>
+  </div>
+  <form method="get" class="filterbar">
+    <div class="field"><label>关键词</label><input type="search" name="q" value="{{ keyword }}" placeholder="订单号 / 客户 / 产品 / 备注"></div>
+    <div class="field"><label>客户</label><select name="customer"><option value="">全部客户</option>{% for customer in customers %}<option value="{{ customer.pk }}" {% if selected_customer|stringformat:'s' == customer.pk|stringformat:'s' %}selected{% endif %}>{{ customer.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>订单阶段</label><select name="status"><option value="">全部阶段</option>
+      {% for value,label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <div class="field"><label>从</label><input type="date" name="from" value="{{ date_from }}"></div>
+    <div class="field"><label>到</label><input type="date" name="to" value="{{ date_to }}"></div>
+    <button class="btn btn-primary">查询</button><a href="{% url 'customer_order_list' %}" class="btn btn-ghost">重置</a>
+  </form>
+  {% if show_amounts %}<div class="summary-panel">
+    <div class="box"><div class="k">符合条件的客户订单</div><div class="v">{{ order_count }}</div></div>
+    <div class="box"><div class="k">关联送货金额</div><div class="v">¥{{ delivery_amount }}</div></div>
+    <div class="box"><div class="k">关联送货未收</div><div class="v">¥{{ delivery_unpaid }}</div></div>
+  </div>{% else %}<p>符合条件的客户订单：{{ order_count }} 单</p>{% endif %}
+  <p style="color:#6b7280;font-size:12px;margin:0 0 12px">订单阶段记录不含单价；金额按订单号关联的正式送货单汇总。</p>
+  {% if orders %}<table><thead><tr><th>客户订单号</th><th>日期</th><th>客户</th><th>产品名称</th><th>产品规格</th><th>阶段</th>{% if show_amounts %}<th class="num">关联送货单</th><th class="num">送货金额</th><th class="num">未收金额</th>{% endif %}<th>经办人</th><th>{% if user.is_admin_role or user.is_sales or user.is_engineer or user.is_project_manager or user.is_purchaser %}<a class="btn btn-ghost btn-sm" href="{% url 'customer_order_create' %}">+ 新建订单</a>{% endif %}</th></tr></thead><tbody>
+    {% for order in orders %}<tr><td><a href="{% url 'customer_order_detail' order.pk %}">{{ order.order_no }}</a></td><td>{{ order.order_date }}</td><td>{{ order.customer.name }}</td><td>{% for line in order.lines.all %}<span class="jbr-material-line">{{ line.product.name }} × {{ line.quantity }}</span>{% empty %}—{% endfor %}</td><td>{% for line in order.lines.all %}<span class="jbr-material-line" title="{{ line.product.material_specification }}">{{ line.product.material_specification|default:"—" }}</span>{% empty %}—{% endfor %}</td><td>{{ order.get_status_display }}</td>{% if show_amounts %}<td class="num">{{ order.delivery_count }}</td><td class="num">¥{{ order.delivery_amount }}</td><td class="num">¥{{ order.delivery_unpaid }}</td>{% endif %}<td>{{ order.operator.get_full_name|default:order.operator.username }}</td><td><a href="{% url 'customer_order_detail' order.pk %}">明细 / 修改</a></td></tr>{% endfor %}
+  </tbody></table>{% else %}<div class="empty"><p>暂无客户订单</p></div>{% endif %}
+</div>
+{% endblock %}

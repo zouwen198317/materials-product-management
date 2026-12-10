@@ -1,0 +1,45 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ item.title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+{% include 'inventory/_workspace_tabs.html' %}
+<article class="internal-content">
+  <h2>{% include 'accounts/internal/kind_badge.html' %} {{ item.title }}{% if item.decision == 'pending' %} <span class="internal-count internal-red">待签核</span>{% endif %}</h2>
+  <p>{{ item.sender_name }} · {{ item.created_at|date:'Y-m-d H:i' }}</p>
+  {% if sent_targets %}<p>收件人：{{ sent_targets|join:'、' }}</p>{% endif %}
+  {% if department %}<p>{{ department_name }} · {% if delivery.handled %}已处理{% else %}待处理{% endif %}{% if delivery.handled_at %} · {{ delivery.handled_name }} · {{ delivery.handled_at|date:'Y-m-d H:i' }}{% endif %}</p>{% endif %}
+  {% if item.signer_name %}<p>指定签核人：{{ item.signer_name }} · {{ item.get_decision_display }}{% if item.decided_at %} · {{ item.decided_at|date:'Y-m-d H:i' }}{% endif %}</p>{% endif %}
+  {% if item.body %}<div class="internal-prose">{{ item.body }}</div>{% endif %}
+  {% if item.attachments.all %}<section aria-labelledby="internal-attachment-title">
+    <h3 id="internal-attachment-title">附件</h3>
+    <ul class="jbr-message-files" style="overflow-wrap:anywhere">
+      {% for file in item.attachments.all %}<li>
+        <a href="{% if department %}{% url 'department_message_attachment' department file.pk %}{% else %}{% url 'internal_attachment' file.pk %}{% endif %}">{{ file.original_name }}</a>
+        <small> · {{ file.size|filesizeformat }}</small>
+      </li>{% endfor %}
+    </ul>
+  </section>{% endif %}
+  {% include 'inventory/production/_order_stock.html' %}
+  {% if item.opinion %}<section><h3>签核意见</h3><div class="internal-prose">{{ item.opinion }}</div></section>{% endif %}
+  {% if document_actions %}<section id="document-actions" aria-labelledby="document-actions-title">
+    <h3 id="document-actions-title">转办单据</h3>
+    <div class="jbr-toolbar">{% for url, label in document_actions %}<a class="btn btn-primary" href="{{ url }}">{{ label }}</a>{% endfor %}</div>
+  </section>{% endif %}
+  <div class="jbr-toolbar">
+    {% if department %}<a class="btn btn-ghost" href="{% url 'department_messages' department %}">返回部门面板</a>
+    {% else %}<a class="btn btn-ghost" href="{% url 'internal_inbox' %}">返回信息箱</a>{% endif %}
+    {% if linked %}<a class="{% if item.kind == 'workflow' and item.decision == 'pending' %}btn btn-primary{% else %}btn btn-ghost{% endif %}" href="{{ linked.0 }}">{% if item.kind == 'workflow' and item.decision == 'pending' %}前往办理：{% else %}打开{% endif %}{{ linked.1 }}</a>{% endif %}
+    {% if has_origin %}{% if department %}<a class="btn btn-ghost" href="{% url 'department_message_detail' department item.reference_id %}">查看原请求</a>{% else %}<a class="btn btn-ghost" href="{% url 'internal_detail' item.reference_id %}">查看原请求</a>{% endif %}{% endif %}
+    {% if can_handle %}<form method="post">{% csrf_token %}{% if delivery.handled %}<button class="btn btn-ghost" name="action" value="reopen">设为待处理</button>{% else %}<button class="btn btn-primary" name="action" value="handle">标记已处理</button>{% endif %}</form>
+    {% elif delivery and not department %}<form method="post" action="{% url 'internal_read' item.pk %}">{% csrf_token %}{% if delivery.read_at %}<button class="btn btn-ghost" name="action" value="unread">标为未读</button>{% else %}<button class="btn btn-ghost" name="action" value="read">标为已读</button>{% endif %}</form>{% endif %}
+    {% if can_cancel %}<form method="post" action="{% url 'internal_decide' item.pk %}" onsubmit="return confirm('确认撤回这条签核请求？')">{% csrf_token %}<button class="btn btn-ghost" name="action" value="cancel">撤回签核</button></form>{% endif %}
+  </div>
+  {% if can_sign %}
+    <h3>办理签核</h3>
+    <form method="post" action="{% url 'internal_decide' item.pk %}">
+      {% csrf_token %}{{ form.non_field_errors }}{{ form.action.errors }}
+      <div class="jbr-fields"><div class="field jbr-wide">{{ form.opinion.label_tag }}{{ form.opinion }}{{ form.opinion.errors }}</div></div>
+      <div class="jbr-toolbar"><button class="btn btn-primary" type="submit" name="action" value="approved">批准签核</button><button class="btn btn-ghost" type="submit" name="action" value="returned">退回</button></div>
+    </form>
+  {% endif %}
+</article>
+{% endblock %}

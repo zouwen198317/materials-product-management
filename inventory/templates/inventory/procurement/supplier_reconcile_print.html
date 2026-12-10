@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>送货单对账</title>
+<style>@page{size:A4 landscape;margin:8mm}body{font:10px sans-serif;color:#223347}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aab8c6;padding:4px;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style>
+<button type="button" onclick="window.print()">打印单据</button><h1>送货单对账</h1>
+{% if dates %}<p>日期：{{ dates }}</p>{% endif %}
+<table><thead><tr><th scope="col">序号</th>{% for key, label, width in columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td>{% for key, label, value in row %}<td>{% include 'inventory/procurement/supplier_reconcile_cell.html' %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="14">表中数据为空</td></tr>{% endfor %}</tbody></table>
+{% if autoprint %}<script>window.addEventListener('load', function () { window.print(); });</script>{% endif %}</html>

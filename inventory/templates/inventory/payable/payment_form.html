@@ -1,0 +1,41 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:760px">
+  <h2>{{ title }}</h2>
+
+  <div class="summary-panel" style="margin-bottom:20px">
+    <div class="box"><div class="k">供应商</div>
+      <div class="v" style="font-size:16px">{{ order.supplier.name|default:"未指定" }}</div></div>
+    <div class="box"><div class="k">入库日期</div>
+      <div class="v" style="font-size:16px">{{ order.inbound_date }}</div></div>
+    <div class="box"><div class="k">本单应付</div>
+      <div class="v">¥{{ order.total_amount }}</div></div>
+    <div class="box"><div class="k">已付 / 还欠</div>
+      <div class="v" style="font-size:16px">
+        <span style="color:#059669">¥{{ order.paid_amount }}</span>
+        <span style="color:#9ca3af">/</span>
+        <span style="color:#dc2626">¥{{ order.unpaid_amount }}</span>
+      </div></div>
+  </div>
+
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for field in form %}
+      <div class="field">
+        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+        {{ field }}
+        {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+        {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<div style="color:#dc2626;grid-column:1/-1">{{ e }}</div>{% endfor %}
+    <div class="form-actions" style="grid-column:1/-1">
+      <button type="submit" class="btn btn-primary">保存付款记录</button>
+      <a href="{% url 'inbound_detail' order.pk %}" class="btn btn-ghost">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

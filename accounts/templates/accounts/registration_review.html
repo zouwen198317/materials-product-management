@@ -1,0 +1,37 @@
+{% extends 'inventory/base.html' %}
+{% block title %}注册审核 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card" style="max-width:760px">
+  <h2>注册审核 <span class="badge {% if target.registration_status == 'approved' %}ok{% else %}low{% endif %}">{{ target.get_registration_status_display }}</span></h2>
+  <dl class="jbr-fields" style="margin:12px 0 20px;overflow-wrap:anywhere">
+    <div><dt>账号</dt><dd>{{ target.username }}</dd></div>
+    <div><dt>用户名</dt><dd>{{ target.login_name }}</dd></div>
+    <div><dt>姓名</dt><dd>{{ target.get_full_name }}</dd></div>
+    <div><dt>联系电话</dt><dd>{{ target.phone|default:'—' }}</dd></div>
+    <div><dt>申请时间</dt><dd>{{ target.date_joined|date:'Y-m-d H:i' }}</dd></div>
+    <div><dt>{% if target.registration_status == 'approved' %}已分配部门{% else %}申请部门{% endif %}</dt><dd>{{ target.department }}</dd></div>
+  </dl>
+  {% if target.registration_status == 'pending' %}
+    <form method="post" class="form-grid">
+      {% csrf_token %}
+      {{ form.non_field_errors }}{{ form.action.errors }}
+      {% for field in form %}{% if field.name != 'action' and field.name != 'grants' %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+      {% endif %}{% endfor %}
+      {% include 'accounts/_permission_grants.html' with field=form.grants %}
+      <div class="form-actions" style="grid-column:1/-1">
+        <button class="btn btn-primary" type="submit" name="action" value="approve">同意并启用</button>
+        <button class="btn btn-ghost" type="submit" name="action" value="reject" onclick="return confirm('确认拒绝此注册申请？')">拒绝申请</button>
+        <a class="btn btn-ghost" href="{% url 'user_list' %}?status=pending">返回待审核列表</a>
+      </div>
+    </form>
+  {% else %}
+    <p>审核时间：{{ notice.decided_at|date:'Y-m-d H:i'|default:'—' }}</p>
+    <p>审核备注：{{ notice.opinion|default:'—' }}</p>
+    <div class="jbr-toolbar">
+      <a class="btn btn-ghost" href="{% url 'user_list' %}">返回用户管理</a>
+      {% if target.registration_status == 'approved' %}<a class="btn btn-primary" href="{% url 'user_edit' target.pk %}">编辑用户</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

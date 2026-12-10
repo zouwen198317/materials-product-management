@@ -1,0 +1,46 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}<section class="card">
+  <h2>{{ title }} · {{ order.order_no }}</h2>
+  {% if retry %}<p><a href="{% url 'purchase_detail' order.pk %}#purchase-move-{{ retry.pk }}">来源申请 #{{ retry.pk }}</a></p>{% endif %}
+  {% if receipt_confirmation %}<p><strong>供应商：</strong>{{ order.supplier }}</p>{% endif %}
+  {% if receipt_void %}<p>冲销将扣回该批入库数量，恢复原采购单的待入库数量，并保留冲销记录。</p>{% endif %}
+  {% if move %}
+  {% if sales_only %}<p><strong>收货客户：</strong><strong>{{ move.customer.name|default:"未登记客户" }}</strong>{% if move.customer_order_id %}　客户订单：{{ move.customer_order.order_no }}{% endif %}</p>{% endif %}
+  <p>{{ move.get_kind_display }} · {{ move.line.item }} · {{ move.line.spec|default:move.line.item.material_specification|default:"—" }} · {{ move.quantity }} {{ move.line.unit }}{% if not sales_only and move.customer_id %} · {{ move.customer.name }}{% endif %}{% if move.approver_id %} · 签核人：{{ move.approver }}{% endif %}</p>
+  {% endif %}
+  <form method="post" {% if receipt_confirmation %}id="receipt-form"{% endif %}>{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+    <div class="form-grid">{% for field in form.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}{{ field.help_text }}</div>{% endfor %}</div>
+    <div class="form-actions">
+      {% if not returning %}<button class="btn {% if receipt_void %}btn-danger{% else %}btn-primary{% endif %}" name="action" value="approve">{% if receipt_confirmation %}提交入库签核{% elif approve_receipt %}批准并入库{% elif receipt_void %}确认冲销{% elif named_approval %}批准并出库{% else %}提交{% endif %}</button>{% endif %}
+      {% if named_approval %}<button class="btn btn-ghost" name="action" value="return" formnovalidate>退回</button>{% endif %}
+      <a class="btn btn-ghost" href="{% if sales_only %}{% url 'purchase_shipments' %}{% else %}{% url 'purchase_detail' order.pk %}{% endif %}">返回</a>
+    </div>
+  </form>
+  {% if receipt_confirmation %}
+  <dialog id="receipt-dialog" aria-labelledby="receipt-title" style="max-width:min(480px,92vw);border:1px solid #cbd5e1;border-radius:8px;padding:20px">
+    <h3 id="receipt-title">确认采购入库</h3>
+    <p id="receipt-summary"></p>
+    <form method="dialog" class="btn-group"><button class="btn btn-ghost" value="cancel" autofocus>取消</button><button class="btn btn-primary" value="confirm">提交签核</button></form>
+  </dialog>
+  <script>
+    (() => {
+      const form = document.getElementById('receipt-form');
+      const dialog = document.getElementById('receipt-dialog');
+      let confirmed = false;
+      form.addEventListener('submit', event => {
+        if (confirmed || !dialog.showModal) return;
+        event.preventDefault();
+        const material = form.elements.line.selectedOptions[0].textContent;
+        document.getElementById('receipt-summary').textContent = material + '，实收数量：' + form.elements.quantity.value + '。';
+        dialog.returnValue = '';
+        dialog.showModal();
+      });
+      dialog.addEventListener('close', () => {
+        if (dialog.returnValue === 'confirm') { confirmed = true; form.requestSubmit(); }
+      });
+    })();
+  </script>
+  {% endif %}
+</section>{% endblock %}

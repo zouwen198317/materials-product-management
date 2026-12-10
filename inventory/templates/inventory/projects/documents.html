@@ -1,0 +1,113 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ project.name }} 文档 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>项目文档
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      {{ project.code }} {{ project.name }}</span>
+  </h2>
+  <p style="font-size:13px;color:#6b7280;margin-bottom:16px">
+    一份档案从「客户需求 → 研发立项 → 研发过程 → 测试验证 → 检验 → 出货发货 → 客户签收」，
+    每一环该有的资料都在这归档。下面标红的是还没上传的，点「上传」补上即可。
+  </p>
+
+  <div class="stats" style="margin-bottom:20px">
+    <div class="stat ok">
+      <div class="label">已归档文档</div>
+      <div class="value">{{ documents|length }}</div>
+    </div>
+    <div class="stat">
+      <div class="label">资料齐全度</div>
+      <div class="value">{{ done_total }} / {{ type_total }}</div>
+    </div>
+    <div class="stat {% if missing_total %}warn{% endif %}">
+      <div class="label">还缺资料</div>
+      <div class="value">{{ missing_total }} 项</div>
+    </div>
+  </div>
+
+  <div class="btn-group" style="margin-bottom:18px">
+    <a href="{% url 'project_detail' project.pk %}" class="btn btn-ghost">返回档案</a>
+    <a href="{% url 'project_list' %}" class="btn btn-ghost">档案列表</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>上传文档</h2>
+  <form method="post" action="{% url 'document_upload' project.pk %}"
+        enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="field">
+          <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+          {{ field }}
+          {% for e in field.errors %}<div style="color:#dc2626;font-size:12px">{{ e }}</div>{% endfor %}
+          {% if field.help_text %}<div style="color:#9ca3af;font-size:12px">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% for e in form.non_field_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">上传</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>资料清单（按阶段）</h2>
+  {% for sec in checklist %}
+  <div style="margin-bottom:22px">
+    <h3 style="font-size:14px;color:#111827;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb">
+      {{ sec.label }}
+      <span style="font-size:12px;font-weight:400;color:{% if sec.done == sec.total %}#059669{% else %}#dc2626{% endif %};margin-left:8px">
+        {{ sec.done }} / {{ sec.total }}
+      </span>
+    </h3>
+    <table style="font-size:13px">
+      <thead><tr><th style="width:220px">资料类型</th><th>已上传文件</th><th style="width:100px">操作</th></tr></thead>
+      <tbody>
+        {% for item in sec.items %}
+        <tr>
+          <td>
+            {% if item.docs %}
+              <span style="color:#059669">✓</span> {{ item.label }}
+            {% else %}
+              <span style="color:#dc2626">○</span> <span style="color:#6b7280">{{ item.label }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if item.docs %}
+              {% for d in item.docs %}
+                <div style="margin:2px 0">
+                  <a href="{% url 'document_download' d.pk %}" style="color:#2563eb">{{ d.display_title }}</a>
+                  <span style="color:#9ca3af;font-size:11px">
+                    {% if d.version %}{{ d.version }} · {% endif %}{{ d.size_kb }}KB · {{ d.uploaded_at|date:"Y-m-d" }}
+                  </span>
+                  {% if user.can_delete %}
+                    <form method="post" action="{% url 'document_delete' d.pk %}" style="display:inline"
+                          onsubmit="return confirm('确定删除「{{ d.display_title }}」？文件会一并删除。')">
+                      {% csrf_token %}<button type="submit" class="link danger" style="font-size:12px">删除</button>
+                    </form>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            {% else %}
+              <span style="color:#dc2626;font-size:12px">还缺这份资料，请上传</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="#upload" onclick="document.getElementById('id_doc_type').value='{{ item.type }}';document.getElementById('id_file').focus();window.scrollTo({top:0,behavior:'smooth'});return false;"
+               style="color:#2563eb;font-size:13px">
+              {% if item.docs %}再传一版{% else %}上传{% endif %}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .report-table-scroll { overflow-x:auto; }
+  @media print {
+    .report-table-scroll { overflow:visible !important; }
+    .report-table-scroll table { width:100% !important; min-width:0 !important; font-size:8pt; }
+    .report-detail-title { break-before:page; }
+  }
+</style>
+<div class="card">
+  <h2>{{ title }} <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  {% if note %}<p style="margin:-8px 0 14px;color:#64748b;font-size:13px">{{ note }}</p>{% endif %}
+  <form method="get" class="filterbar">
+    {% for key,value in filters.items %}
+      {% if key == 'scope' %}<div class="field"><label>统计粒度</label><select name="scope"><option value="year" {% if value == 'year' %}selected{% endif %}>按年（逐月）</option><option value="month" {% if value == 'month' %}selected{% endif %}>按月（逐日）</option><option value="day" {% if value == 'day' %}selected{% endif %}>按日</option><option value="range" {% if value == 'range' %}selected{% endif %}>日期范围合计</option></select></div>
+      {% elif key == 'date' %}<div class="field"><label>选择日期（按年/按月/按日）</label><input type="date" name="date" value="{{ value }}"></div>
+      {% elif key == 'from' or key == 'to' %}<div class="field"><label>{% if key == 'from' %}开始日期{% else %}结束日期{% endif %}</label><input type="date" name="{{ key }}" value="{{ value }}"></div>
+      {% elif key == 'year' %}<div class="field"><label>年度</label><input type="number" name="year" min="2000" max="2100" value="{{ value }}"></div>
+      {% elif key == 'include_finance' %}<label class="field" style="flex-direction:row;align-items:center;gap:8px;padding:8px 0"><input type="checkbox" name="include_finance" value="1" {% if value %}checked{% endif %}>合并财务登记（工资、水电、报销等）</label>
+      {% elif key == 'q' %}<div class="field"><label>关键词</label><input type="search" name="q" value="{{ value }}"></div>{% endif %}
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">查询</button>
+    <a class="btn btn-ghost" href="{{ request.path }}">重置</a>
+    <a class="btn btn-ghost" href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}export=xlsx">导出 Excel</a>
+  </form>
+  <div class="report-table-scroll">
+    <table>
+      <thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in rows %}<tr>{% for value in row %}<td>{% if forloop.counter0 in money_columns %}{{ value|cny }}{% else %}{{ value|default_if_none:"-" }}{% endif %}</td>{% endfor %}</tr>
+      {% empty %}<tr><td colspan="{{ headers|length }}" style="text-align:center;color:#64748b;padding:30px">没有符合条件的记录</td></tr>{% endfor %}
+      </tbody>
+      {% if totals %}<tfoot><tr>{% for value in totals %}<th>{% if forloop.counter0 in money_columns %}{{ value|cny }}{% else %}{{ value|default_if_none:"" }}{% endif %}</th>{% endfor %}</tr></tfoot>{% endif %}
+    </table>
+  </div>
+  {% if detail_headers %}
+  <h2 class="report-detail-title" style="margin-top:22px">逐笔业务明细</h2>
+  <div class="report-table-scroll">
+    <table>
+      <thead><tr>{% for header in detail_headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in details %}<tr>{% for value in row %}<td>{% if forloop.counter0 in detail_money_columns %}{{ value|cny }}{% else %}{{ value|default_if_none:"-" }}{% endif %}</td>{% endfor %}</tr>
+        {% empty %}<tr><td colspan="{{ detail_headers|length }}" style="text-align:center;color:#64748b;padding:24px">所选期间没有业务明细</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+.jbr-site-search { position:relative; z-index:15; margin-left:200px; background:#fff; border-bottom:1px solid #d8e0e5; padding:7px 24px; }
+@media(min-width:901px) { body:has(> .jbr-site-search):not(.jbr-embedded) .main { min-height:calc(100vh - 51px); } }
+.jbr-search-form { display:flex; position:relative; align-items:center; gap:6px; width:min(100%, 590px); }
+.jbr-search-form input { flex:1; min-width:0; height:36px; border:1px solid #b9c8d0; border-radius:5px; padding:0 10px; background:#f8fafb; color:#1f2937; font:inherit; }
+.jbr-search-form input:focus { background:#fff; outline:2px solid #1c7286; outline-offset:-1px; }
+.jbr-search-form .jbr-search-submit { flex:none; min-height:36px; padding:5px 14px; }
+.jbr-search-popover { position:absolute; z-index:1; top:calc(100% + 5px); left:0; right:0; max-height:min(440px, 55dvh); overflow:auto; overscroll-behavior:contain; background:white; border:1px solid #c9d5dc; border-radius:6px; box-shadow:0 8px 22px #23394526; }
+.jbr-search-popover[hidden], .jbr-embedded .jbr-site-search { display:none; }
+.jbr-search-group { color:#526173; font-size:12px; background:#f3f7f9; padding:5px 10px; }
+.jbr-search-links { margin:0; list-style:none; }
+.jbr-search-links a { display:grid; gap:1px; padding:5px 10px; text-decoration:none; color:#174a6b; overflow-wrap:anywhere; }
+.jbr-search-links a:hover, .jbr-search-links a:focus-visible, .jbr-search-more:hover { background:#edf6fa; }
+.jbr-search-links a:focus-visible, .jbr-search-more:focus-visible { outline:2px solid #1c7286; outline-offset:-2px; }
+.jbr-search-meta { font-size:12px; color:#526173; }
+.jbr-search-more { display:block; padding:6px 10px; color:#174a6b; border-top:1px solid #e1e8ec; }
+.jbr-search-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
+.jbr-search-page { max-width:920px; }
+.jbr-search-page h1 { font-size:20px; color:#1f2937; margin-bottom:12px; overflow-wrap:anywhere; }
+.jbr-search-page h2 { font-size:14px; margin:14px 0 2px; padding:4px 0; border-bottom:1px solid #d8e0e5; }
+.jbr-search-page .jbr-search-links li { border-bottom:1px solid #e0e7ec; }
+.jbr-search-page .jbr-search-links a { padding:8px 6px; }
+@media(max-width:900px) { .jbr-site-search { margin-left:0; padding:6px 12px; } }
+@media(max-width:600px) { .jbr-site-search { padding:6px 8px; } }
+@media print { .jbr-site-search { display:none!important; } }

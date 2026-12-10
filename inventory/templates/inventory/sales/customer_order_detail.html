@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}{% load jbr_money %}{% block title %}客户订单 {{ order.order_no }} - {{ brand_name }}{% endblock %}{% block content %}
+<div class="card"><h2>客户订单 {{ order.order_no }}</h2><p>客户：{{ order.customer }}　阶段：{{ order.get_status_display }}　日期：{{ order.order_date }}{% if order.delivery_due_date %}　约定交货日期：{{ order.delivery_due_date|date:'Y-m-d' }}{% endif %}</p>
+{% if show_po_contracts %}<div class="jbr-toolbar"><a class="btn btn-ghost" href="{% url 'customer_order_list' %}">返回客户订单列表</a><a class="btn btn-ghost" href="{% url 'customer_po_contracts' order.pk %}">客户采购合同</a></div>{% endif %}
+<div class="jbr-toolbar">{% if can_formalize %}<a class="btn btn-primary" href="{% url 'customer_order_formalize' order.pk %}">转正式订单</a>{% endif %}{% if can_manual_delivery %}<button type="button" class="btn btn-ghost" data-document-url="{% url 'delivery_create' %}?customer_order={{ order.pk }}">按可交数量转送货</button>{% endif %}{% url 'internal_linked_sign' 'order' order.pk as sign_url %}{% if sign_url %}<a class="btn btn-ghost" href="{{ sign_url }}">发起签核</a>{% endif %}{% include 'accounts/internal/linked_notice_button.html' with source_kind='order' source_id=order.pk %}{% include 'inventory/_print_button.html' %}</div>
+{% include 'inventory/production/_order_stock.html' %}
+{% if schedules %}<h3>生产排单</h3><div class="jbr-scroll"><table class="jbr-responsive-table"><thead><tr><th>排单号</th><th>产品名称</th><th>产品规格</th><th>数量</th><th>完工期限</th><th>状态</th></tr></thead><tbody>
+{% for schedule in schedules %}<tr><td data-label="排单号"><a href="{% url 'production_schedule_detail' schedule.pk %}">{{ schedule.order_no }}</a></td><td data-label="产品">{{ schedule.product.name }}</td><td data-label="产品规格">{{ schedule.product.material_specification|default:"—" }}</td><td data-label="产品规格">{{ schedule.product.material_specification|default:"—" }}</td><td data-label="数量">{{ schedule.quantity|floatformat:"-3" }} {{ schedule.product.unit }}</td><td data-label="完工期限">{{ schedule.due_date|date:"Y-m-d" }}</td><td data-label="状态">{{ schedule.get_status_display }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if deliveries %}<h3>关联发货与签收</h3><div class="jbr-scroll"><table class="jbr-responsive-table"><thead><tr><th>发货单</th><th>日期</th><th>收货客户</th><th>类型</th><th>签收进度</th></tr></thead><tbody>
+{% for delivery in deliveries %}<tr>
+<td data-label="发货单">{% if not delivery.purchase_movement or show_amounts or user.is_finance_role %}<a href="{% url 'delivery_detail' delivery.pk %}#signature">{{ delivery.delivery_no|default:delivery.order_no }}</a>{% else %}{{ delivery.delivery_no|default:delivery.order_no }}{% endif %}</td>
+<td data-label="日期">{{ delivery.outbound_date|date:'Y-m-d' }}</td>
+<td data-label="收货客户">{{ delivery.customer.name|default:"未登记客户" }}</td><td data-label="类型">{% if delivery.is_sample %}送样{% else %}正式发货{% endif %}</td>
+<td data-label="签收进度">{% if delivery.signed_at or delivery.purchase_movement.signed_at %}已签收{% else %}待签收{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if can_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="save_lines">{% include 'inventory/tables/fields.html' %}{% include 'inventory/sales/_order_lines.html' %}<div class="form-actions"><button class="btn btn-primary" type="submit">保存订单与产品明细</button></div></form>
+{% else %}<table><thead><tr><th>产品名称</th><th>产品规格</th><th>数量 / 单位</th>{% if show_amounts %}<th>单价</th>{% endif %}<th>备注</th></tr></thead><tbody>{% for line in order.lines.all %}<tr><td>{{ line.product.name }}</td><td>{{ line.product.material_specification|default:"—" }}</td><td>{{ line.quantity }} {{ line.product.unit }}</td>{% if show_amounts %}<td>{{ line.unit_price|cny }}</td>{% endif %}<td>{{ line.remark }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+<p class="jbr-help">订单产品数量、价格与实际送货分别记录；已有送货记录后，订单客户和产品明细锁定。下方计划物料与实际领料分开维护。</p></div>
+{% endblock %}

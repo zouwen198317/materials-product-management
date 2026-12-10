@@ -1,0 +1,26 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ title }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ title }}</h1>
+  {% if note %}<p class="jbr-help">{{ note }}</p>{% endif %}
+  <form class="jbr-toolbar no-print" method="get">
+    {% for field in form %}<label>{{ field.label }} {{ field }}{{ field.errors }}</label>{% endfor %}
+    <button class="btn btn-primary" type="submit">查询</button>
+    <a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}fmt=xlsx">导出 Excel</a>
+    {% if monthly_link %}<a class="btn btn-ghost" href="{% url 'customer_delivery_monthly_report' %}">客户月度对账单</a>{% endif %}
+    {% if printing %}<button class="btn btn-ghost" type="button" onclick="window.print()">打印</button>
+    {% else %}<a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}fmt=print" target="_blank" rel="noopener">打印全部筛选结果</a>{% endif %}
+  </form>
+  {% if totals %}<p><strong>全部筛选结果：</strong>{% for name,value in totals %}{{ name }}：{{ value }}{% if not forloop.last %}　{% endif %}{% endfor %}</p>{% endif %}
+  <table><thead><tr>{% for header in headers %}<th>{{ header }}</th>{% endfor %}</tr></thead><tbody>
+    {% for values,source in rows %}<tr>{% for cell in values %}<td data-label="{% for header in headers %}{% if forloop.counter == forloop.parentloop.counter %}{{ header }}{% endif %}{% endfor %}">{% if forloop.first and source and not printing %}<a href="{{ source }}">{{ cell }}</a>{% else %}{{ cell|default_if_none:'—' }}{% endif %}</td>{% endfor %}</tr>
+    {% empty %}<tr><td colspan="{{ headers|length }}">无符合条件的记录</td></tr>{% endfor %}
+  </tbody></table>
+  {% if page %}<nav class="jbr-toolbar no-print" aria-label="分页">
+    {% if page.has_previous %}<a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    <span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页 · 共 {{ page.paginator.count }} 条</span>
+    {% if page.has_next %}<a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.next_page_number }}">下一页</a>{% endif %}
+  </nav>{% endif %}
+</section>
+{% endblock %}

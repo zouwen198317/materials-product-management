@@ -1,0 +1,1 @@
+<form method="post" action="{{ correction }}" onsubmit="return confirm('撤销这条误录凭证？原因将写入操作日志。')">{% csrf_token %}<input name="note" required maxlength="200" placeholder="更正原因" aria-label="更正原因"><button class="link danger">撤销误录</button></form>

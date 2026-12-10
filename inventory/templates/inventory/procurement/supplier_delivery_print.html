@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>送货单报表</title>
+<style>@page{size:A3 landscape;margin:10mm}body{font:11px sans-serif;color:#233347}table{width:100%;border-collapse:collapse}td,th{border:1px solid #adb8c4;padding:4px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}@media print{button{display:none}}</style>
+<button type="button" onclick="window.print()">打印</button><h1>送货单报表</h1>
+<table><thead><tr><th>序号</th>{% for key, label, width in columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td>{% for value in row %}<td>{{ value|default_if_none:'' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></html>

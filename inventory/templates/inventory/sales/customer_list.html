@@ -1,0 +1,52 @@
+{% extends "inventory/base.html" %}
+{% block title %}客户 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>客户名录</h2>
+  <form method="get" class="filterbar">
+    <div class="field"><label>关键词</label>
+      <input type="search" name="q" value="{{ keyword }}" placeholder="名称 / 联系人 / 电话 / 地址"></div>
+    <button class="btn btn-primary">查询</button>
+    <a href="{% url 'customer_list' %}" class="btn btn-ghost">重置</a>
+    <div style="margin-left:auto"><a href="{% url 'customer_create' %}" class="btn btn-primary btn-sm">+ 新建客户</a></div>
+  </form>
+  {% if rows %}
+  <table>
+    <thead><tr><th>客户名称</th><th>简称</th><th>联系人</th><th>联系电话</th><th>手机</th>
+      <th>地址</th><th>结算方式</th><th class="num">送货单数</th>{% if show_amounts %}<th class="num">累计金额</th>
+      <th class="num">未收金额</th>{% endif %}<th>状态</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.cust.name }}</strong>{% if r.cust.code %}<br><span style="color:#9ca3af;font-size:11px">{{ r.cust.code }}</span>{% endif %}</td>
+        <td>{{ r.cust.short_name|default:"-" }}</td>
+        <td>{{ r.cust.contact_person|default:"-" }}</td>
+        <td>{{ r.cust.phone|default:"-" }}</td>
+        <td>{{ r.cust.mobile|default:"-" }}</td>
+        <td>{{ r.cust.address|default:"-" }}</td>
+        <td>{{ r.cust.payment_terms|default:"-" }}</td>
+        <td class="num">{{ r.order_count }}</td>
+        {% if show_amounts %}<td class="num">{{ r.amount }}</td>
+        <td class="num {% if r.unpaid > 0 %}low{% endif %}">{{ r.unpaid }}</td>{% endif %}
+        <td>{% if r.cust.is_active %}<span class="badge ok">启用</span>{% else %}<span class="badge low">停用</span>{% endif %}</td>
+        <td><div class="act">
+          <a href="{% url 'customer_edit' r.cust.pk %}">编辑</a>
+          {% if show_amounts %}· <a href="{% url 'customer_business_detail' r.cust.pk %}">生意明细</a>{% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'customer_delete' r.cust.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除客户「{{ r.cust.name }}」？\n如果已有送货单或领料单引用它，会自动改为「停用」而不是删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">👥</div><p>还没有客户档案</p></div>
+  {% endif %}
+</div>
+{% endblock %}

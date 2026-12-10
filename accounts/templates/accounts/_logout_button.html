@@ -1,0 +1,4 @@
+<form method="post" action="{% url 'accounts_logout' %}" class="logout-form no-print">
+  {% csrf_token %}
+  <button type="submit" class="{% if sidebar_logout %}sidebar-logout{% else %}btn logout-button{% endif %}">退出系统</button>
+</form>

@@ -1,0 +1,109 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}送货单 {{ order.delivery_no }} - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>发货单 <span style="color:#2563eb">{{ order.delivery_no }}</span>
+    {% if show_sales %}<span style="float:right;font-size:13px;font-weight:400">
+      {% if order.total_amount == 0 %}<span class="badge ok">无需回款</span>
+      {% elif order.payment_status == 'paid' %}<span class="badge ok">已结清</span>
+      {% elif order.payment_status == 'partial' %}<span class="badge adjust">部分收款</span>
+      {% else %}<span class="badge low">未收款</span>{% endif %}
+    </span>{% endif %}
+  </h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">收货客户</div><div class="v" style="font-size:16px">{{ order.customer.name|default:"未登记客户" }}</div>
+      <div style="font-size:12px;color:#6b7280">{{ order.contact_person|default:"" }} {{ order.contact_phone|default:"" }}</div></div>
+    <div class="box"><div class="k">发货日期</div><div class="v" style="font-size:16px">{{ order.outbound_date }}</div></div>
+    <div class="box"><div class="k">销售订单号</div><div class="v" style="font-size:16px">{{ order.sales_order_no|default:"-" }}</div></div>
+    <div class="box"><div class="k">送货地址</div><div class="v" style="font-size:14px">{{ order.delivery_address|default:"-" }}</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>产品名称</th><th>产品规格</th><th>收货客户</th><th class="num">数量</th><th>单位</th>
+      {% if show_sales %}<th class="num">单价</th><th class="num">金额</th>{% endif %}<th>备注</th></tr></thead>
+    <tbody>
+      {% for l in lines %}
+      <tr>
+        <td>{{ l.item.code }} {{ l.item.name }}</td>
+        <td>{{ l.item.material_specification|default:"—" }}</td>
+        <td>{{ order.customer.name|default:"未登记客户" }}</td>
+        <td class="num">{{ l.quantity }}</td>
+        <td>{{ l.item.unit }}</td>
+        {% if show_sales %}<td class="num">{{ l.unit_price|cny }}</td>
+        <td class="num">{{ l.amount|cny }}</td>{% endif %}
+        <td>{{ l.remark|default:"-" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if finished_allocations %}<h3>成品出库批次</h3><ul>{% for allocation in finished_allocations %}<li><a href="{% url 'finished_batch_detail' allocation.batch_id %}">{{ allocation.batch.batch_no }}</a> · {{ allocation.batch.product_name }} · {{ allocation.quantity|floatformat:"-3" }} {{ allocation.batch.unit }}</li>{% endfor %}</ul>{% endif %}
+  {% if purchase_move %}
+  <p>{{ purchase_move.get_kind_display }} · 运单：{{ purchase_move.source_reference|default:'未登记' }}</p>
+  {% if purchase_stats %}<p><a href="{% url 'purchase_detail' purchase_move.line.order_id %}">原采购单</a> · 供应商：{{ purchase_stats.payment }} · {{ purchase_stats.invoice }}</p>{% endif %}
+  {% for e in shipment_evidence %}<p><a href="{% url 'purchase_attachment_download' e.pk %}">{{ e.original_name }}</a></p>{% endfor %}
+  {% if can_sign %}
+  <form class="no-print btn-group" method="post" enctype="multipart/form-data" action="{% url 'purchase_attachment' purchase_move.line.order_id %}">{% csrf_token %}<input type="hidden" name="movement" value="{{ purchase_move.pk }}"><input type="file" name="file" required><button class="btn btn-ghost">上传送货凭证</button></form>
+  {% endif %}
+  {% endif %}
+  {% if signature_visible %}
+  <section id="signature">
+    <h3>{% if signing_enabled %}{% if order.is_sample %}送样{% else %}正式发货{% endif %} · {% endif %}{% if signature_date %}已签收{% else %}待签收{% endif %}</h3>
+    {% if signature_date %}
+    <p>客户签收人：{{ signature_name }} · 登记时间：{{ signature_date|date:'Y-m-d H:i' }}</p>
+    {% if can_revoke_signature %}<form class="no-print jbr-toolbar" method="post" action="{{ signature_url }}">
+      {% csrf_token %}<input type="hidden" name="action" value="revoke">
+      <label>撤销原因 <input name="reason" maxlength="200" required></label>
+      <button class="btn btn-ghost">撤销误签</button>
+    </form>{% endif %}
+    {% elif can_sign %}<form class="no-print jbr-toolbar" method="post" action="{{ signature_url }}">
+      {% csrf_token %}<label>客户签收人 <input name="signed_by" maxlength="100" required></label>
+      <button class="btn btn-primary">登记签收</button>
+    </form>{% endif %}
+  </section>
+  {% endif %}
+  {% if show_sales %}
+  <div class="summary-panel" style="margin-top:18px">
+    <div class="box"><div class="k">明细合计</div><div class="v">{{ order.subtotal }}</div></div>
+    <div class="box"><div class="k">折扣</div><div class="v">{{ order.discount }}</div></div>
+    <div class="box"><div class="k">应收金额</div><div class="v" style="color:#dc2626">{{ order.total_amount|cny }}</div></div>
+    <div class="box"><div class="k">已收 / 未收</div><div class="v" style="font-size:16px">{{ order.received_amount|cny }} / <span style="color:#dc2626">{{ order.unpaid_amount|cny }}</span></div></div>
+  </div>
+
+  <h2 style="margin-top:24px">收款记录</h2>
+  {% if receipts %}
+  <table>
+    <thead><tr><th>收款日期</th><th class="num">金额</th><th>方式</th><th>备注</th><th>登记人</th>{% if user.can_delete %}<th>操作</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for r in receipts %}
+      <tr><td>{{ r.receipt_date }}</td><td class="num in">{{ r.amount|cny }}</td><td>{{ r.method|default:"-" }}</td>
+        <td>{{ r.note|default:"-" }}</td><td>{{ r.operator_display }}</td>
+        {% if user.can_delete %}<td><form method="post" action="{% url 'receipt_delete' r.pk %}" onsubmit="return confirm('确定删除收款 ¥{{ r.amount }}？送货单已收金额会重新计算。')">{% csrf_token %}<button type="submit" class="link danger">删除</button></form></td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af">还没有收款记录</p>
+  {% endif %}
+
+  {% endif %}
+  <div class="form-actions">
+    {% include 'accounts/internal/linked_notice_button.html' with source_kind='delivery' source_id=order.pk %}
+    {% if show_sales %}<a href="{% url 'delivery_print' order.pk %}" target="_blank" class="btn btn-primary">打印送货单</a>{% endif %}
+    {% if can_receive and order.unpaid_amount > 0 %}<a href="{% url 'receipt_create' order.pk %}" class="btn btn-primary">登记收款</a>{% endif %}
+    {% if not purchase_move and user.is_sales %}<a href="{% url 'delivery_edit' order.pk %}" class="btn btn-ghost">修改抬头</a>{% endif %}
+    <a href="{% url 'delivery_list' %}" class="btn btn-ghost">返回列表</a>
+    {% if user.can_delete and not purchase_move and not order.signed_at %}
+      <form method="post" action="{% url 'delivery_delete' order.pk %}"
+            style="display:inline;margin-left:auto"
+            onsubmit="return confirm('确定作废这张发货单？库存会退回；已登记收款的单据不能作废。')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">删除这张送货单</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

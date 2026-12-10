@@ -1,0 +1,80 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block auth_title %}登录{% endblock %} - {{ brand_name }}</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; }
+    .auth-page { min-height:100vh; display:flex; align-items:center; justify-content:center;
+                 background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%); padding:20px; }
+    .auth-box { background:#fff; border-radius:12px; padding:34px 32px; width:100%; max-width:400px;
+                box-shadow:0 12px 40px rgba(0,0,0,.25); }
+    .auth-box h2 { font-size:20px; margin-bottom:4px; color:#111827; }
+    .auth-box .sub { color:#6b7280; font-size:13px; margin-bottom:22px; }
+    .field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .field label { font-size:13px; color:#4b5563; font-weight:500; }
+    input[type=text], input[type=password], input[type=email], select {
+      width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:6px;
+      font-size:14px; font-family:inherit;
+    }
+    input:focus, select:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+    .btn { display:block; width:100%; padding:11px; border-radius:6px; border:none; cursor:pointer;
+           font-size:15px; font-family:inherit; background:#2563eb; color:#fff; margin-top:6px; }
+    .btn:hover { background:#1d4ed8; }
+    .msg { padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; }
+    .msg.error { background:#fee2e2; color:#991b1b; }
+    .msg.success { background:#d1fae5; color:#065f46; }
+    .msg.info { background:#dbeafe; color:#1e40af; }
+    .msg.warning { background:#fef3c7; color:#92400e; }
+    .links { margin-top:16px; text-align:center; font-size:13px; color:#6b7280; }
+    .links a { color:#2563eb; text-decoration:none; }
+    .links a:hover { text-decoration:underline; }
+    .auth-box .register-btn { display:block; border:1px solid #2563eb; border-radius:6px; padding:10px 12px; font-weight:600; }
+    .auth-box .register-btn:hover { background:#eff6ff; text-decoration:none; }
+    .err { color:#991b1b; font-size:12px; }
+    .logo { text-align:center; font-size:18px; font-weight:600; color:#1e3a5f; margin-bottom:22px; }
+    .logo span { color:#2563eb; }
+  </style>
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-box">
+    <div class="logo">{{ brand_head }}<span>{{ brand_tail }}</span></div>
+    <p class="sub" style="text-align:center;margin-top:-14px;margin-bottom:20px;color:#6b7280">{{ brand_subtitle }}</p>
+    {% block auth_content %}
+    <h2>账号登录</h2>
+    <p class="sub">账号或用户名登录</p>
+
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% if form.errors %}<div class="msg error" role="alert">登录信息不正确，或账号尚未审核、已停用。</div>{% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="id_username">账号或用户名</label>
+        <input type="text" name="username" id="id_username" required maxlength="150" autofocus autocomplete="username"
+               value="{{ form.username.value|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="id_password">密码</label>
+        <input type="password" name="password" id="id_password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn">登 录</button>
+    </form>
+
+    <div class="links">
+      {% if allow_register %}
+        <a class="register-btn" href="{% url 'register' %}">注册新账号</a>
+      {% else %}
+        账号由管理员统一创建，请联系管理员
+      {% endif %}
+    </div>
+    {% endblock %}
+  </div>
+</div>
+</body>
+</html>

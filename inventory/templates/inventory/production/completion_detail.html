@@ -1,0 +1,99 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{{ plan.batch_name }} · 完成计划 - {{ brand_name }}{% endblock %}
+{% block content %}
+<style>
+  .pc-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pc-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:10px 22px; margin:12px 0; }
+  .pc-meta div,.pc-node { min-width:0; overflow-wrap:anywhere; }
+  .pc-meta dt,.pc-time { font-size:12px; color:#64748b; }
+  .pc-meta dd { margin:2px 0 0; font-weight:600; }
+  .pc-group { margin:16px 0 0; }
+  .pc-group h3 { margin-bottom:4px; font-size:14px; }
+  .pc-node { border-top:1px solid #e2e8f0; padding:8px 0; scroll-margin-top:10px; }
+  .pc-node summary { cursor:pointer; }
+  .pc-node summary::marker { color:#64748b; }
+  .pc-node form { margin:0; }
+  .pc-row,.pc-confirm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pc-node details { margin:4px 0 0 28px; }
+  .pc-confirm input { width:20px; height:20px; flex:none; }
+  .pc-edit { display:grid; grid-template-columns:minmax(130px,1fr) minmax(130px,1fr) minmax(140px,2fr); align-items:start; gap:8px 14px; }
+  .pc-edit label,.pc-edit input,.pc-edit textarea { max-width:100%; }
+  .pc-edit textarea { width:100%; }
+  .pc-files { margin:6px 0; font-size:13px; overflow-wrap:anywhere; }
+  .pc-note { white-space:pre-wrap; margin:5px 0; }
+  @media(max-width:640px) { .pc-edit { grid-template-columns:minmax(0,1fr); } }
+  @media print { .pc-node { break-inside:avoid; } }
+</style>
+<section class="card">
+  <div class="pc-status"><h2>{{ plan.batch_name }}</h2>
+    <span class="badge {{ shipping_badge }}">{{ shipping_label }}</span>
+    {% if not plan.cancelled %}{% if signed %}<span class="badge ok">客户已回签</span>{% elif late %}<span class="badge low">交期已过，未回签</span>{% else %}<span class="badge adjust">未回签</span>{% endif %}{% endif %}
+  </div>
+  <dl class="pc-meta">
+    <div><dt>产品</dt><dd>{{ plan.product.code }} · {{ plan.product.name }}</dd></div>
+    <div><dt>客户</dt><dd>{{ plan.customer.name }}</dd></div>
+    <div><dt>用途</dt><dd>{{ plan.get_purpose_display }}</dd></div>
+    <div><dt>数量</dt><dd>{{ plan.quantity|floatformat:'-3' }} {{ plan.product.unit }}</dd></div>
+    <div><dt>客户交期</dt><dd>{{ plan.due_date|date:'Y-m-d' }}</dd></div>
+    <div><dt>客户订单</dt><dd>{% if plan.order %}<a href="{% url 'customer_order_detail' plan.order_id %}">{{ plan.order.order_no }}</a>{% else %}—{% endif %}</dd></div>
+    <div><dt>送货单</dt><dd>{% if plan.delivery %}<a href="{% url 'delivery_detail' plan.delivery_id %}">{{ plan.delivery.delivery_no|default:plan.delivery.order_no }}</a>{% else %}—{% endif %}</dd></div>
+  </dl>
+  {% if plan.note %}<p class="pc-note">{{ plan.note }}</p>{% endif %}
+  <div class="btn-group no-print">
+    {% include 'accounts/internal/linked_notice_button.html' with source_kind='completion' source_id=plan.pk %}
+    <a class="btn btn-ghost" href="{% url 'product_detail' plan.product_id %}#completion">返回产品</a>
+    {% if can_open_testing %}<a class="btn btn-ghost" href="{% url 'product_test_list' %}">产品测试列表</a>{% endif %}
+    <a class="btn btn-ghost" href="?format=xlsx">导出 Excel</a>
+    {% if printing %}{% include 'inventory/_print_button.html' %}{% else %}<a class="btn btn-ghost" target="_blank" rel="noopener" href="?format=print">打印</a>{% endif %}
+  </div>
+  {% if header_form %}<details class="pc-node no-print" {% if header_editing %}open{% endif %}>
+    <summary>编辑批次资料</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="header">
+      {% include 'inventory/tables/fields.html' with form=header_form %}
+      <button type="submit" class="btn btn-primary">保存批次资料</button>
+    </form>
+  </details>{% endif %}
+</section>
+
+<section class="card">
+  <h2>物料核对 <small class="pc-time">按当前配方与库存计算，未预留</small></h2>
+  <table>
+    <thead><tr><th>原料名称</th><th>原料规格</th><th>单位</th><th>单件用量</th><th>本批需求</th><th>当前库存</th><th>缺口 / 状态</th></tr></thead>
+    <tbody>{% for row in materials %}
+      <tr><td data-label="物料">{{ row.item.code }} · {{ row.item.name }}</td><td data-label="原料规格">{{ row.item.material_specification|default:"—" }}</td><td data-label="单位">{{ row.item.unit }}</td>
+        <td data-label="单件用量">{{ row.per_unit|floatformat:'-3' }}</td><td data-label="本批需求">{{ row.required|floatformat:'-6' }}</td><td data-label="当前库存">{{ row.available|floatformat:'-3' }}</td>
+        <td data-label="缺口 / 状态">{% if row.shortage %}<span class="badge low">缺 {{ row.shortage|floatformat:'-6' }}</span>{% else %}<span class="badge ok">当前库存够用</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7">尚未维护配方，无法计算备料需求。</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>部门确认</h2>
+  {% for group in groups %}<section class="pc-group"><h3>{{ group.name }}</h3>
+    {% for row in group.rows %}
+      <div class="pc-node" id="{{ row.code }}">
+        {% if row.form %}<form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="{{ row.code }}">{% endif %}
+        <div class="pc-row">
+          {% if row.form %}<label class="pc-confirm" for="{{ row.form.checked.id_for_label }}">{{ row.form.checked }} <strong>{{ row.label }}</strong></label>{% else %}<strong>{{ row.label }}</strong>{% endif %}
+          {% if row.record.checked %}<span class="badge ok">已确认</span>{% else %}<span class="badge adjust">未确认</span>{% endif %}
+          {% if row.record.updated_by %}<span class="pc-time">{{ row.record.event_date|date:'Y-m-d' }} {{ row.record.updated_by.get_full_name|default:row.record.updated_by.username }}</span>{% endif %}
+          {% if row.form %}<button type="submit" class="btn btn-ghost btn-sm no-print">保存节点</button>{% endif %}
+        </div>
+        {% if row.form %}
+          {{ row.form.non_field_errors }}
+          {% if row.form.checked.errors %}<div class="low" role="alert">{{ row.form.checked.errors }}</div>{% endif %}
+          <details class="no-print" {% if row.editing %}open{% endif %}><summary>日期、备注及附件</summary>
+            <div class="pc-edit">
+              {% for field in row.form %}{% if field.name != 'checked' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+            </div>
+          </details>
+          </form>
+        {% endif %}
+        {% if row.note_visible and row.record.note %}<p class="pc-note">{{ row.record.note }}</p>{% endif %}
+        {% if row.files %}<ul class="pc-files no-print">{% for attachment in row.files %}<li><a href="{% url 'product_completion_file' plan.product_id plan.pk attachment.pk %}">{{ attachment.original_name }}</a></li>{% endfor %}</ul>{% endif %}
+      </div>
+    {% endfor %}
+  </section>{% endfor %}
+  {% if can_cancel %}<form method="post" class="no-print form-actions" onsubmit="return confirm('确认取消该批完成计划？历史记录和附件会保留。')">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button type="submit" class="btn btn-ghost">取消计划</button></form>{% endif %}
+</section>
+{% endblock %}

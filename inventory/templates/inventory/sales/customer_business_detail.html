@@ -1,0 +1,129 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ customer.name }} 生意明细 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>{{ customer.name }}
+    <span style="font-size:13px;font-weight:400;color:#6b7280;margin-left:8px">
+      {% if customer.short_name %}{{ customer.short_name }} · {% endif %}客户生意明细</span>
+  </h2>
+  <div class="summary-panel">
+    <div class="box"><div class="k">联系人</div>
+      <div class="v" style="font-size:16px">{{ customer.contact_person|default:"-" }}</div>
+      <div style="font-size:12px;color:#6b7280">{{ customer.phone|default:"" }}</div></div>
+    <div class="box"><div class="k">结算方式</div>
+      <div class="v" style="font-size:16px">{{ customer.payment_terms|default:"未约定" }}</div></div>
+    <div class="box"><div class="k">累计生意额</div>
+      <div class="v">¥{{ total_business }}</div></div>
+    <div class="box"><div class="k">已收</div>
+      <div class="v" style="color:#059669">¥{{ total_paid }}</div></div>
+    <div class="box"><div class="k">还欠</div>
+      <div class="v" style="color:{% if total_unpaid > 0 %}#dc2626{% else %}#111827{% endif %}">¥{{ total_unpaid }}</div></div>
+    <div class="box"><div class="k">已开票</div>
+      <div class="v" style="font-size:16px">¥{{ invoiced }}</div></div>
+  </div>
+  <div class="form-actions">
+    <a href="{% url 'customer_business' %}" class="btn btn-ghost">返回客户生意</a>
+    <a href="{% url 'customer_order_list' %}?customer={{ customer.pk }}" class="btn btn-ghost">查看客户订单</a>
+    <a href="{% url 'customer_edit' customer.pk %}" class="btn btn-ghost">编辑客户档案</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>合同 / 业务档案</h2>
+  {% if projects %}
+  <table>
+    <thead><tr>
+      <th>合同编号</th><th>合同 / 业务名称</th><th>状态</th>
+      <th class="num">合同金额</th><th class="num">已收</th><th class="num">还欠</th>
+      <th>收款进度</th><th class="num">已开票</th><th>开票进度</th><th>操作</th>
+    </tr></thead>
+    <tbody>
+      {% for p in projects %}
+      <tr>
+        <td>{{ p.code }}</td>
+        <td><a href="{% url 'project_detail' p.pk %}" style="color:#2563eb"><strong>{{ p.name }}</strong></a></td>
+        <td>{{ p.get_status_display }}</td>
+        <td class="num">{% if p.contract_amount %}¥{{ p.contract_amount }}{% else %}<span style="color:#9ca3af">未填</span>{% endif %}</td>
+        <td class="num in">¥{{ p.paid_amount }}</td>
+        <td class="num {% if p.unpaid and p.unpaid > 0 %}out{% endif %}">
+          {% if p.unpaid is not None %}¥{{ p.unpaid }}{% else %}—{% endif %}</td>
+        <td>
+          {% if p.progress is not None %}
+            <div style="display:flex;align-items:center;gap:6px">
+              <div style="flex:1;height:6px;background:#e5e7eb;border-radius:3px;min-width:60px">
+                <div style="width:{{ p.progress }}%;height:6px;border-radius:3px;background:{% if p.progress >= 100 %}#059669{% else %}#2563eb{% endif %}"></div>
+              </div>
+              <span style="font-size:12px;color:#6b7280">{{ p.progress }}%</span>
+            </div>
+          {% else %}<span style="color:#9ca3af">—</span>{% endif %}
+        </td>
+        <td class="num">¥{{ p.invoiced_amount }}</td>
+        <td>
+          {% if p.inv_progress is not None %}
+            <span style="font-size:12px;color:#6b7280">{{ p.inv_progress }}%</span>
+          {% else %}<span style="color:#9ca3af">—</span>{% endif %}
+        </td>
+        <td><div class="act">
+          <a href="{% url 'project_receipt_create' p.pk %}">登记收款</a>
+          · <a href="{% url 'project_invoice_create' p.pk %}">开票</a>
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="3" style="text-align:right">合计</th>
+        <th class="num">¥{{ contract }}</th>
+        <th class="num">¥{{ proj_paid }}</th>
+        <th class="num">¥{{ total_unpaid }}</th>
+        <th colspan="2" class="num">¥{{ invoiced }}</th>
+        <th colspan="2"></th>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af">这个客户还没有关联合同金额档案。可在业务档案中关联客户并维护合同金额。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>送货单（销售出库）</h2>
+  {% if sales %}
+  <table>
+    <thead><tr><th>送货单号</th><th>日期</th><th>销售订单号</th>
+      <th class="num">金额</th><th class="num">已收</th><th class="num">未收</th>
+      <th>状态</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for o in sales %}
+      <tr>
+        <td><a href="{% url 'delivery_detail' o.pk %}" style="color:#2563eb">{{ o.delivery_no|default:o.order_no }}</a></td>
+        <td>{{ o.outbound_date }}</td>
+        <td>{{ o.sales_order_no|default:"-" }}</td>
+        <td class="num">¥{{ o.total_amount }}</td>
+        <td class="num in">¥{{ o.received_amount }}</td>
+        <td class="num {% if o.unpaid_amount > 0 %}out{% endif %}">¥{{ o.unpaid_amount }}</td>
+        <td>
+          {% if o.payment_status == 'paid' %}<span class="badge ok">已收款</span>
+          {% elif o.payment_status == 'partial' %}<span class="badge adjust">部分收款</span>
+          {% else %}<span class="badge low">未收款</span>{% endif %}
+        </td>
+        <td><a href="{% url 'delivery_detail' o.pk %}">详情</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="3" style="text-align:right">合计</th>
+        <th class="num">¥{{ sales_total }}</th>
+        <th class="num">¥{{ sales_received }}</th>
+        <th class="num">¥{{ sales_unpaid }}</th>
+        <th colspan="2"></th>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <p style="color:#9ca3af">这个客户还没有送货单</p>
+  {% endif %}
+</div>
+{% endblock %}

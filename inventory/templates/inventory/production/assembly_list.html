@@ -1,0 +1,42 @@
+{% extends "inventory/base.html" %}
+{% block title %}组装单 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>组装单（生产入库） <span style="float:right">{% include "inventory/_print_button.html" %}</span></h2>
+  <div class="btn-group" style="margin-bottom:16px">
+    <a href="{% url 'assembly_create' %}" class="btn btn-primary">+ 登记生产入库</a>
+  </div>
+  {% if orders %}
+  <table>
+    <thead><tr><th>组装单号</th><th>生产日期</th><th>产品名称</th><th>产品规格</th><th class="num">数量</th>
+      {% if show_price %}<th class="num">单位成本</th>{% endif %}<th>经办人</th><th>备注</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><a href="{% url 'assembly_detail' o.pk %}" style="color:#2563eb">{{ o.order_no }}</a></td>
+        <td>{{ o.assemble_date }}</td>
+        <td>{{ o.product.name }}</td><td data-label="产品规格">{{ o.product.material_specification|default:"—" }}</td>
+        <td class="num in">+{{ o.quantity }}</td>
+        {% if show_price %}<td class="num">{{ o.unit_cost|default_if_none:"-" }}</td>{% endif %}
+        <td>{{ o.operator_display }}</td>
+        <td>{{ o.note|truncatechars:24|default:"-" }}</td>
+        <td><div class="act">
+          <a href="{% url 'assembly_detail' o.pk %}">详情</a>
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'assembly_delete' o.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除组装单 {{ o.order_no }}？\n成品会退回、原料会退回（记一笔「组装单作废」流水）。\n如果成品已经被领用或卖出，冲不回来时会拒绝删除。')">
+                {% csrf_token %}<button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><div class="icon">⚙️</div><p>还没有生产入库记录</p></div>
+  {% endif %}
+</div>
+{% endblock %}

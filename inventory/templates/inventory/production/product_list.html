@@ -1,0 +1,65 @@
+{% extends "inventory/base.html" %}
+{% load jbr_money %}
+{% block title %}产品列表 - {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2>产品列表</h2>
+  {% if printing %}{% include 'inventory/_print_button.html' %}{% else %}<form class="filterbar no-print" method="get">
+    {% if can_create %}
+      <a href="{% url 'product_create' %}" class="btn btn-primary">＋新建产品</a>
+    {% elif show_completion %}
+      <button type="button" class="btn btn-ghost" disabled title="没有新建产品权限">＋新建产品</button>
+    {% endif %}
+    <div class="field"><label for="product-q">搜索产品{% if show_completion %}、客户或批次{% else %}或原料{% endif %}</label><input id="product-q" name="q" type="search" value="{{ keyword|default:code }}" placeholder="编码、名称、规格、导热系数"></div>
+    <div class="field"><label for="product-category">产品分类</label><select id="product-category" name="category"><option value="">全部分类</option>{% for category in categories %}<option value="{{ category.pk }}" {% if selected_category == category.pk|stringformat:'s' %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></div>
+    {% if show_completion %}<div class="field"><label for="product-shipping">正式出货状态</label><select id="product-shipping" name="shipping"><option value="">全部</option>{% for code, label in shipping_options %}<option value="{{ code }}" {% if shipping == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endif %}
+    <button class="btn btn-ghost">查询</button><a class="btn btn-ghost" href="{% url 'product_list' %}">重置</a>
+    <a class="btn btn-ghost" href="?q={{ keyword|urlencode }}&amp;code={{ code|urlencode }}&amp;category={{ selected_category }}&amp;shipping={{ shipping }}&amp;attr={{ attribute_key }}&amp;value={{ attribute_value|urlencode }}&amp;format=xlsx">导出 Excel</a>
+    <a class="btn btn-ghost" href="?q={{ keyword|urlencode }}&amp;code={{ code|urlencode }}&amp;category={{ selected_category }}&amp;shipping={{ shipping }}&amp;attr={{ attribute_key }}&amp;value={{ attribute_value|urlencode }}&amp;format=print">打印</a>
+  </form>{% endif %}
+  {% include 'inventory/_catalog_attribute_summary.html' %}
+  {% if rows %}
+  <table>
+    <thead><tr><th>产品名称</th><th>成品编码</th><th>产品分类</th><th>规格型号</th><th>单位</th>
+      <th class="num">成品库存</th><th>原料明细</th>{% if show_cost %}<th class="num">单件已计价原料合计</th>{% endif %}{% if show_completion %}<th>正式出货状态</th><th>最近待交客户 / 交期</th>{% endif %}<th class="no-print">操作</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong><a href="{% url 'product_detail' r.item.pk %}">{{ r.item.name }}</a></strong>{% if not r.item.is_active %} · 停用{% endif %}</td>
+        <td>{{ r.item.code }}</td>
+        <td data-label="产品分类">{{ r.item.category.name }}</td>
+        <td>{{ r.item.model_no|default:"-" }}{% if r.item.size_spec %}<br><small>尺寸：{{ r.item.size_spec }}</small>{% endif %}{% if r.item.thermal_conductivity %}<br><small>导热系数：{{ r.item.thermal_conductivity }}</small>{% endif %}{% if r.item.spec %}<br><small>{{ r.item.spec }}</small>{% endif %}{% if r.item.brand or r.item.manufacturer %}<br><small>{{ r.item.brand }} {{ r.item.manufacturer }}</small>{% endif %}</td>
+        <td>{{ r.item.unit }}</td>
+        <td class="num {% if r.stock <= r.item.min_stock %}low{% endif %}">{{ r.stock }}</td>
+        <td><a href="{% url 'product_detail' r.item.pk %}#product-materials">{% if r.materials %}{{ r.materials|length }} 种{% else %}未维护{% endif %}</a></td>
+        {% if show_cost %}<td class="num" data-label="单件已计价原料合计">{{ r.estimated_cost|cny }}{% if r.unpriced_count %}<div>{{ r.unpriced_count }} 项缺价</div>{% endif %}</td>{% endif %}
+        {% if show_completion %}<td data-label="正式出货状态">{% for label, style in r.shipping %}<span class="badge {{ style }}">{{ label }}</span> {% endfor %}</td><td data-label="最近待交客户 / 交期">{% if r.item.next_plan_id %}<a href="{% url 'product_completion_detail' r.item.pk r.item.next_plan_id %}">{{ r.item.next_plan_customer }} · {{ r.item.next_plan_date|date:'Y-m-d' }}</a>{% else %}—{% endif %}</td>{% endif %}
+        <td class="no-print"><div class="act">
+          <a href="{% url 'product_detail' r.item.pk %}#product-materials">{% if can_edit %}查看 / 编辑原料{% else %}查看原料{% endif %}</a>
+          {% if can_create %}<a href="{% url 'product_edit' r.item.pk %}">编辑资料</a>{% endif %}
+          {% if can_convert %}<a href="{% url 'item_convert' r.item.pk 'finished' %}" data-item-conversion>转为原料</a>{% endif %}
+          {% if user.can_delete %}
+            · <form method="post" action="{% url 'item_delete' r.item.pk %}"
+                    style="display:inline"
+                    onsubmit="return confirm('确定删除此产品？有关联业务时会改为停用。')">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'product_list' %}">
+                <button type="submit" class="link danger">删除</button>
+              </form>
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">没有符合条件的产品</p>
+  {% endif %}
+  {% if not printing and page.has_other_pages %}<div class="btn-group" style="margin-top:12px">
+    {% if page.has_previous %}<a href="?q={{ keyword|urlencode }}&amp;code={{ code|urlencode }}&amp;category={{ selected_category }}&amp;shipping={{ shipping }}&amp;attr={{ attribute_key }}&amp;value={{ attribute_value|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+    <span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页 · {{ page.paginator.count }} 个产品</span>
+    {% if page.has_next %}<a href="?q={{ keyword|urlencode }}&amp;code={{ code|urlencode }}&amp;category={{ selected_category }}&amp;shipping={{ shipping }}&amp;attr={{ attribute_key }}&amp;value={{ attribute_value|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}
+  </div>{% endif %}
+</div>
+{% endblock %}

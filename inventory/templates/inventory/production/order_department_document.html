@@ -1,0 +1,68 @@
+{% extends 'inventory/base.html' %}{% load jbr_money %}
+{% block title %}{{ title }} · {{ order.order_no }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  <p>客户订单：<strong>{{ order.order_no }}</strong>　客户：{{ order.customer.name }}　订单日期：{{ order.order_date|date:'Y-m-d' }}　阶段：{{ order.get_status_display }}</p>
+  <div class="jbr-toolbar no-print">
+    <a class="btn btn-ghost" href="{% url 'customer_order_detail' order.pk %}">查看客户订单</a>
+    {% include 'inventory/_print_button.html' %}
+    {% if can_create_purchase %}{% for supplier_id, supplier in suppliers %}
+      <a class="btn btn-primary" href="{% url 'purchase_create' %}?customer_order={{ order.pk }}&amp;supplier={{ supplier_id }}">转采购草稿 · {% if supplier %}{{ supplier.name }}{% else %}未指定供应商{% endif %}</a>
+    {% endfor %}{% endif %}
+  </div>
+
+  {% if department == 'procurement' %}
+    <div class="jbr-scroll"><table class="jbr-responsive-table">
+      <thead><tr><th>原料名称</th><th>原料规格</th><th>用于产品</th><th>需求</th><th>在库</th><th>签字待入库</th><th>草稿 / 待签字</th><th>建议补购</th></tr></thead>
+      <tbody>{% for row in material_rows %}<tr>
+        <td data-label="原料">{{ row.item.code }} · {{ row.item.name }}{% if not row.can_buy %}<br>档案已停用或不是原料{% endif %}</td><td data-label="原料规格">{{ row.item.material_specification|default:"—" }}</td>
+        <td data-label="用于产品">{% for product in row.products %}{{ product.code }}{% if not forloop.last %}、{% endif %}{% endfor %}</td>
+        <td data-label="需求">{{ row.required|floatformat:'-3' }} {{ row.item.unit }}</td>
+        <td data-label="在库">{{ row.available|floatformat:'-3' }} {{ row.item.unit }}</td>
+        <td data-label="签字待入库">{{ row.incoming|floatformat:'-3' }} {{ row.item.unit }}</td>
+        <td data-label="草稿 / 待签字">{{ row.draft|floatformat:'-3' }} {{ row.item.unit }}</td>
+        <td data-label="建议补购">{{ row.shortage|floatformat:'-3' }} {{ row.item.unit }}</td>
+      </tr>{% empty %}<tr><td colspan="8">暂无可计算的原料需求</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if missing_bom %}<p>缺少原料明细：{% for product in missing_bom %}{{ product.code }} · {{ product.name }}{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
+    <h3>关联采购单</h3>
+    <ul>{% for purchase in purchases %}<li><a href="{% url 'purchase_detail' purchase.pk %}">{{ purchase.order_no }}</a>　{{ purchase.supplier }}　{{ purchase.get_status_display }}</li>
+    {% empty %}<li>暂无关联采购单</li>{% endfor %}</ul>
+  {% elif department == 'engineering' %}
+    <div class="jbr-scroll"><table class="jbr-responsive-table">
+      <thead><tr><th>产品名称</th><th>产品规格</th><th>测试计划</th><th>要求完成日期</th><th class="no-print">操作</th></tr></thead>
+      <tbody>{% for product, plan in engineering_rows %}<tr>
+        <td data-label="产品名称">{{ product.code }} · {{ product.name }}</td><td data-label="产品规格">{{ product.material_specification|default:"—" }}</td>
+        <td data-label="测试计划">{{ plan.batch_name|default:'未建立' }}</td>
+        <td data-label="要求完成日期">{{ plan.due_date|date:'Y-m-d'|default:'—' }}</td>
+        <td class="no-print" data-label="操作">{% if plan %}<a class="btn btn-ghost" href="{% url 'product_completion_detail' product.pk plan.pk %}#tested">打开测试与报告</a>
+        {% elif can_create_plan and product.is_active and product.kind == 'finished' %}<a class="btn btn-primary" href="{% url 'product_completion_create' product.pk %}?customer_order={{ order.pk }}">转工程测试计划</a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5">订单暂无产品明细</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% elif department == 'warehouse' or department == 'shipping' %}
+    {% if department == 'shipping' %}<p>收货地址：{{ order.customer.delivery_address|default:order.customer.address|default:'—' }}　收件人：{{ order.customer.contact_person|default:'—' }}　电话：{{ order.customer.phone|default:'—' }}</p>{% endif %}
+    {% include 'inventory/production/_order_stock.html' with can_ship_order=can_ship_order %}
+    {% if not stock_rows %}<p>暂无待交产品。</p>{% endif %}
+    {% if department == 'warehouse' %}
+      {% if batches %}<h3>本订单在库批次</h3><ul>{% for batch in batches %}<li><a href="{% url 'finished_batch_detail' batch.pk %}">{{ batch.batch_no }}</a>　{{ batch.product_code }} · {{ batch.product_name }}　{{ batch.remaining|floatformat:'-3' }} {{ batch.unit }}</li>{% endfor %}</ul>{% endif %}
+      <p>备货人：________________　复核人：________________　日期：________________</p>
+    {% endif %}
+    {% if department == 'shipping' %}<p>交接人：________________　复核人：________________　日期：________________</p>{% endif %}
+  {% endif %}
+
+  {% if department == 'finance' or department == 'shipping' %}
+    <h3>{% if department == 'finance' %}实际发货与回款{% else %}正式发货记录{% endif %}</h3>
+    {% if department == 'finance' %}<p>应收合计：<strong>{{ total|cny }}</strong>　已收合计：<strong>{{ received|cny }}</strong>　未收合计：<strong>{{ unpaid|cny }}</strong></p>{% endif %}
+    <div class="jbr-scroll"><table class="jbr-responsive-table">
+      <thead><tr><th>发货单</th><th>发货日期</th><th>收货客户</th>{% if department == 'finance' %}<th>应收</th><th>已收</th><th>未收</th><th class="no-print">操作</th>{% endif %}</tr></thead>
+      <tbody>{% for delivery in deliveries %}<tr>
+        <td data-label="发货单"><a href="{% url 'delivery_detail' delivery.pk %}">{{ delivery.delivery_no|default:delivery.order_no }}</a></td><td data-label="发货日期">{{ delivery.outbound_date|date:'Y-m-d' }}</td>
+        <td data-label="收货客户">{{ delivery.customer.name|default:"未登记客户" }}</td>
+        {% if department == 'finance' %}<td data-label="应收">{{ delivery.total_amount|cny }}</td><td data-label="已收">{{ delivery.received_amount|cny }}</td><td data-label="未收">{{ delivery.unpaid_amount|cny }}</td>
+        <td data-label="操作" class="no-print">{% if delivery.unpaid_amount > 0 %}<a class="btn btn-ghost" href="{% url 'receipt_create' delivery.pk %}">登记实际收款</a>{% endif %}</td>{% endif %}
+      </tr>{% empty %}<tr><td colspan="{% if department == 'finance' %}7{% else %}3{% endif %}">暂无正式发货记录</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends 'inventory/base.html' %}
+{% load jbr_money %}
+{% block title %}采购单列表 - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card jbr-purchase-list">
+  <h2>采购单列表</h2>
+  <div class="btn-group no-print">
+    {% if can_write %}<a class="btn btn-primary" href="{% url 'purchase_create' %}">＋新建采购单</a>{% endif %}
+    {% if can_write and issue_requests_enabled %}<a class="btn btn-ghost" href="{% url 'issue_purchase_list' %}">缺料采购需求</a>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'inbound_list' %}">入库记录</a>
+    <a class="btn btn-ghost" href="{% url 'stock_report' %}?kind=purchased">原料库存</a>
+    <a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}format=xlsx">导出采购汇总 Excel</a>
+    <a class="btn btn-ghost" href="?{{ query }}{% if query %}&amp;{% endif %}format=print">打印全筛选结果</a>
+    {% if printing %}{% include 'inventory/_print_button.html' %}{% endif %}
+    <a class="btn btn-ghost" href="{% url 'purchase_legacy' %}{% if form.supplier.value %}?supplier={{ form.supplier.value|urlencode }}{% endif %}">历史入库与货款</a>
+    <a class="btn btn-ghost" href="{% url 'purchase_shipments' %}">发货跟踪</a>
+  </div>
+  {% if not printing %}
+  {% if not can_write %}<p class="jbr-help">当前账号仅可查看采购单。新建及入库需要采购或管理员权限。</p>{% endif %}
+  <nav class="btn-group no-print" aria-label="采购视图">
+    {% for label,params,active in scope_links %}<a class="btn {% if active %}btn-primary{% else %}btn-ghost{% endif %}" {% if active %}aria-current="page"{% endif %} href="?{{ params }}">{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  {% if not printing %}
+  <form class="filterbar" method="get">
+    {{ form.non_field_errors }}
+    <div class="field jbr-filter-keyword">{{ form.q.label_tag }}{{ form.q }}{{ form.q.errors }}</div>
+    <button class="btn btn-ghost jbr-filter-toggle" type="button" aria-controls="purchase-filters-more" aria-expanded="false">更多筛选</button>
+    <div class="jbr-advanced-fields" id="purchase-filters-more">
+      {% for field in form %}{% if field.name != 'q' %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    </div>
+    <button class="btn btn-primary">查询</button><a class="btn btn-ghost" href="{% url 'purchase_list' %}">重置</a>
+  </form>
+  {% endif %}
+  <strong>全部筛选结果合计 · {{ count }} 单</strong>{% include 'inventory/purchases/_totals.html' with values=all_totals %}
+  <div class="jbr-purchase-view-tools">
+  {% if not printing %}<details><summary>本页小计</summary>{% include 'inventory/purchases/_totals.html' with values=page_totals %}</details>{% endif %}
+  <details class="purchase-summary" {% if item_view or printing %}open{% endif %}>
+    <summary><strong>采购物料汇总（不含已取消） · 总价 {{ material_amount|cny }}</strong></summary>
+    <table><thead><tr><th>物料名称</th><th>物料规格</th><th>单位</th><th>订购数量</th><th>已入库</th><th>已直发</th><th>待履约</th><th>行单价之和</th><th>加权平均单价</th><th>采购总价</th></tr></thead><tbody>
+    {% for row in materials %}<tr><td>{{ row.item.code }} · {{ row.item.name }}</td><td>{{ row.item.material_specification|default:"—" }}</td><td>{{ row.unit }}</td><td>{{ row.ordered }}</td><td>{{ row.received }}</td><td>{{ row.direct }}</td><td>{{ row.remaining }}</td><td>{{ row.price_sum|cny }}</td><td>{{ row.average|cny }}</td><td>{{ row.amount|cny }}</td></tr>{% empty %}<tr><td colspan="10">没有需要汇总的采购物料</td></tr>{% endfor %}
+    {% for unit,row in units %}<tr><td colspan="2"><strong>数量合计</strong></td><td>{{ unit }}</td><td>{{ row.ordered }}</td><td>{{ row.received }}</td><td>{{ row.direct }}</td><td>{{ row.remaining }}</td><td colspan="3">—</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  </div>
+  {% if item_view or printing %}
+    {% for order,s in rows %}<section style="margin-top:16px"><h3><a href="{% url 'purchase_detail' order.pk %}">{{ order.order_no }}</a> · <a href="{% url 'supplier_detail' order.supplier_id %}">{{ order.supplier }}</a> · {{ order.get_status_display }} · {{ s.receipt }} · {{ s.payment }} · {{ s.invoice }}</h3>{% if not printing %}{% include 'inventory/purchases/_order_actions.html' %}{% endif %}{% include 'inventory/purchases/_lines.html' %}</section>{% empty %}<p class="empty">没有符合条件的采购单</p>{% endfor %}
+  {% else %}
+  <table><thead><tr><th>采购单号 / 日期</th><th>供应商</th><th>物料名称</th><th>物料规格</th><th>审批 / 履约</th><th>采购金额</th><th>应付余额 / 已付</th><th>付款 / 发票</th><th>操作</th></tr></thead><tbody>
+  {% for order,s in rows %}<tr>
+    <td data-label="采购单"><a href="{% url 'purchase_detail' order.pk %}">{{ order.order_no }}</a><br>{{ order.order_date }}</td>
+    <td data-label="供应商"><a href="{% url 'supplier_detail' order.supplier_id %}">{{ order.supplier }}</a></td>
+    <td data-label="物料名称">{% for line in order.lines.all %}<span class="jbr-material-line" title="{{ line.item.name }}">{{ line.item.name }}</span>{% empty %}—{% endfor %}</td><td data-label="物料规格">{% for line in order.lines.all %}{% with spec=line.spec|default:line.item.material_specification|default:"—" %}<span class="jbr-material-line" title="{{ spec }}">{{ spec }}</span>{% endwith %}{% empty %}—{% endfor %}</td>
+    <td data-label="审批 / 履约">{{ order.get_status_display }}<br>{{ s.receipt }}</td><td data-label="采购金额">{{ s.ordered|cny }}</td>
+    <td data-label="应付余额 / 已付">{{ s.owed|cny }} / {{ s.paid|cny }}{% if order.due_date %}<br>{{ order.due_date }} 到期{% endif %}</td>
+    <td data-label="付款 / 发票">{{ s.payment }}<br>{{ s.invoice }}</td>
+    <td data-label="操作">{% include 'inventory/purchases/_order_actions.html' %}</td>
+  </tr>{% empty %}<tr><td colspan="9" class="empty">没有符合条件的采购单</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  {% if not printing %}{% include 'inventory/purchases/_pagination.html' %}{% endif %}
+</section>
+{% endblock %}

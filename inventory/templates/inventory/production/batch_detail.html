@@ -1,0 +1,33 @@
+{% extends 'inventory/base.html' %}{% load jbr_money %}
+{% block title %}成品批次 {{ batch.batch_no }} - {{ brand_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>成品批次 {{ batch.batch_no }} · {% if batch.voided_at %}已冲销{% elif not batch.remaining %}已全部出货{% elif batch.remaining < batch.quantity %}部分出货{% else %}在库待出货{% endif %}</h2>
+  <div class="jbr-toolbar">
+    {% if can_ship %}<button type="button" class="btn btn-primary" data-document-url="{% url 'delivery_create' %}?customer_order={{ batch.schedule.customer_order_id }}&amp;batch_product={{ batch.product_id }}">开送货单</button>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'production_schedule_detail' batch.schedule_id %}">查看生产排单</a>
+    <a class="btn btn-ghost" href="{% url 'finished_batch_list' %}">成品批次仓</a>
+    <a class="btn btn-ghost" href="{% url 'internal_linked_sign' 'batch' batch.pk %}">发起签核</a>{% include 'inventory/_print_button.html' %}
+    {% include 'accounts/internal/linked_notice_button.html' with source_kind='batch' source_id=batch.pk %}
+  </div>
+  <dl class="jbr-fields">
+    <div><dt>产品 / 编码</dt><dd>{{ batch.product_name }} · {{ batch.product_code }}</dd></div>
+    <div><dt>型号规格</dt><dd>{{ batch.material_specification|default:"—" }}</dd></div>
+    <div><dt>客户 / 订单</dt><dd>{{ batch.customer.name }} · {{ batch.schedule.customer_order.order_no }}</dd></div>
+    <div><dt>生产日期</dt><dd>{{ batch.production_date|date:"Y-m-d" }}</dd></div>
+    <div><dt>业务负责人</dt><dd>{{ batch.sales_owner }}</dd></div>
+    <div><dt>交货日期</dt><dd>{{ batch.delivery_date|date:"Y-m-d" }}</dd></div>
+    <div><dt>入库 / 在库数量</dt><dd>{{ batch.quantity|floatformat:"-3" }} / {{ batch.remaining|floatformat:"-3" }} {{ batch.unit }}</dd></div>
+    <div><dt>入库时间 / 经办人</dt><dd>{{ batch.received_at|date:"Y-m-d H:i" }} · {{ batch.received_by }}</dd></div>
+    {% if batch.spec %}<div class="jbr-wide"><dt>技术参数</dt><dd style="overflow-wrap:anywhere">{{ batch.spec|linebreaksbr }}</dd></div>{% endif %}
+    {% if batch.voided_at %}<div class="jbr-wide"><dt>冲销原因</dt><dd>{{ batch.void_reason }}</dd></div>{% endif %}
+  </dl>
+  {% include 'inventory/production/_material_snapshot.html' %}
+  {% if show_cost %}<p>本批材料成本：{{ cost_total|cny }}{% if materials and cost_total == None %}（有原料缺价）{% endif %}</p>{% endif %}
+  <h3>出货记录</h3>
+  <div class="jbr-scroll"><table class="jbr-responsive-table"><thead><tr><th>送货单号</th><th>出货日期</th><th>本批出货数量</th></tr></thead><tbody>
+  {% for allocation in allocations %}<tr><td data-label="送货单号">{% if can_open_delivery %}<a href="{% url 'delivery_detail' allocation.outbound_id %}">{{ allocation.outbound.delivery_no }}</a>{% else %}{{ allocation.outbound.delivery_no }}{% endif %}</td><td data-label="出货日期">{{ allocation.outbound.outbound_date|date:"Y-m-d" }}</td><td data-label="本批出货数量">{{ allocation.quantity|floatformat:"-3" }} {{ batch.unit }}</td></tr>{% empty %}<tr><td colspan="3">没有有效出货记录</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if can_void or form.errors %}<details {% if form.errors %}open{% endif %}><summary>冲销成品入库</summary><form method="post">{% csrf_token %}{% include 'inventory/tables/fields.html' %}<div class="jbr-toolbar"><button class="btn btn-ghost" type="submit">确认冲销</button></div></form></details>{% endif %}
+</section>
+{% endblock %}
