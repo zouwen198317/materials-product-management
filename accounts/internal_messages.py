@@ -3,13 +3,14 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 
-from .departments import departments_for_user
+from .departments import departments_for_user, normalize_department
 from .models import InternalDecision, InternalDelivery, InternalDepartmentRead, InternalMessage, InternalMessageKind
 
 
 UNHANDLED_MESSAGE = Q(message__decision='', handled=False)
 DEPARTMENT_SIGN = Q(message__decision=InternalDecision.PENDING)
 DEPARTMENT_PENDING = UNHANDLED_MESSAGE | DEPARTMENT_SIGN
+APPROVAL_KINDS = (InternalMessageKind.REQUEST, InternalMessageKind.WORKFLOW)
 
 
 def personal_deliveries(user):
@@ -25,7 +26,19 @@ def personal_messages(user):
 
 def department_deliveries(user):
     rows = InternalDelivery.objects.filter(department__in=departments_for_user(user))
-    return rows if user.can_manage_users() else rows.exclude(message__source_kind='registration')
+    if not user.can_manage_users():
+        rows = rows.exclude(message__source_kind='registration')
+    # A department copy of a private approval follows the same visibility rules
+    # as the linked document. This applies to lists, alerts, search and downloads.
+    if not user.is_finance_role:
+        rows = rows.exclude(message__source_kind='finance')
+    from inventory.purchase_services import purchase_read
+    if not (purchase_read(user) or user.can_view_sales_amount()):
+        from inventory.models import PurchaseMovement
+        private_delivery_ids = PurchaseMovement.objects.exclude(outbound_id=None).values('outbound_id')
+        rows = rows.exclude(message__source_kind='delivery', message__source_id__in=private_delivery_ids,
+                            message__kind__in=(InternalMessageKind.REQUEST, InternalMessageKind.RESULT))
+    return rows
 
 
 def department_read_status(user):
@@ -59,6 +72,15 @@ def personal_message_counts(user):
     )
 
 
+def approval_department(signer):
+    if not signer or not signer.is_active:
+        return None
+    if signer.is_admin_role:
+        # Administrators can open every board, but belong to their assigned department.
+        return normalize_department(signer.department)
+    return next(iter(departments_for_user(signer)), None)
+
+
 @transaction.atomic
 def publish(*, key, title, body='', sender=None, kind=InternalMessageKind.NOTICE,
             users=(), departments=(), signer=None, decision='', source=('', None), reference=None, on_create=None,
@@ -72,10 +94,15 @@ def publish(*, key, title, body='', sender=None, kind=InternalMessageKind.NOTICE
     })
     if created:
         recipients = set(users) - {None}
+        department_codes = set(departments)
         if signer:
             recipients.add(signer.pk)
+            if kind in APPROVAL_KINDS and decision == InternalDecision.PENDING:
+                department = approval_department(signer)
+                if department:
+                    department_codes.add(department)
         targets = [InternalDelivery(message=message, recipient_id=pk) for pk in sorted(recipients)]
-        targets.extend(InternalDelivery(message=message, department=code) for code in sorted(set(departments)))
+        targets.extend(InternalDelivery(message=message, department=code) for code in sorted(department_codes))
         InternalDelivery.objects.bulk_create(targets)
         if on_create is not None:
             on_create(message)

@@ -20,10 +20,10 @@ class InternalAlertTests(TestCase):
         data = self.client.get(feed).json()
         self.assertEqual([n['id'] for n in data['notices']], [important.pk, notice.pk, sign.pk])
         self.assertEqual(data['popup'], sign.pk)
-        self.assertEqual(data['pending_counts'], {'personal': 1, 'departments': {'production': 2}})
+        self.assertEqual(data['pending_counts'], {'personal': 1, 'departments': {'production': 3}})
         self.assertEqual(data['message_counts'], {
             'personal': {'total': 1, 'unread': 1, 'unhandled': 0, 'sign': 1, 'pending': 1},
-            'departments': {'production': {'total': 2, 'unhandled': 2, 'sign': 0, 'pending': 2}},
+            'departments': {'production': {'total': 3, 'unhandled': 2, 'sign': 1, 'pending': 3}},
         })
         self.assertEqual(self.client.post(reverse('internal_alert_claim', args=[hidden.pk])).json(), {'message': None})
         url = reverse('internal_alert_claim', args=[sign.pk])
