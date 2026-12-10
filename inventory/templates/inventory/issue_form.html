@@ -12,6 +12,7 @@
     仅领用原料。客户、领用人选填；用途{% if issue_purchase %}必填{% else %}选填{% endif %}。
   </p>
   <form method="post">
+    {% if not is_edit and not retry and not preset_valid and not request.GET.resume_purchase %}{% include 'inventory/_record_reuse.html' with reuse_key='issues' %}{% if approval_form %}{% include 'inventory/_record_reuse.html' with reuse_key='issue-approvals' reuse_label='从领料签核带入' %}{% endif %}{% endif %}
     {% csrf_token %}
     {% if issue_purchase %}<input type="hidden" name="issue_purchase_key" value="{{ issue_purchase_key }}">{% endif %}
     {{ formset.management_form }}
@@ -32,22 +33,13 @@
     <h2 style="margin-top:26px">领料明细</h2>
     <table class="lines-table">
       <thead><tr><th style="width:30%">原料名称 *</th><th>原料规格</th><th style="width:12%">数量 *</th>{% if show_price %}<th style="width:15%">成本单价</th><th style="width:12%">金额</th>{% endif %}<th>备注</th><th style="min-width:130px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">＋添加原料</button></th></tr></thead>
-      <tbody class="lines-body" id="lines-body">
-        {% for f in formset %}
-        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}" {% if f.DELETE.value %}style="display:none"{% endif %}>
-          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td data-material-spec>—</td>
-          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          {% if show_price %}<td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td><td class="line-total"></td>{% endif %}
-          <td>{{ f.remark }}{{ f.remark.errors }}{{ f.non_field_errors }}</td>
-          <td>
-            {{ f.id }}<span hidden>{{ f.DELETE }}</span>
-            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
-          </td>
-        </tr>
+      <tbody class="lines-body" data-reuse-lines id="lines-body">
+        {% for f in formset %}{% include 'inventory/_reuse_issue_form_row.html' with last_line=forloop.last first_line=forloop.first %}
         {% endfor %}
       </tbody>
     </table>
+    {% if not is_edit and not retry and not preset_valid and not request.GET.resume_purchase %}<template data-reuse-line>{% include 'inventory/_reuse_issue_form_row.html' with f=formset.empty_form last_line=False first_line=False %}</template>{% endif %}
+    <div class="totals">数量合计 <strong data-lines-quantity>—</strong></div>
     {% if show_price %}<div class="totals">本单成本金额：<b id="lines-sum">0.00</b></div>{% endif %}
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">{% if retry %}重新提交签核{% elif is_edit %}保存领料单和明细{% elif approval_form %}提交领料签核{% else %}保存并出库{% endif %}</button>

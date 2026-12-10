@@ -6,6 +6,7 @@
   <h2>{{ title }}</h2>
   {% if retry %}<p>来源签核：<a href="{% url 'outbound_approval_detail' retry.pk %}">SQ-{{ retry.pk }}</a></p>{% endif %}
   <form method="post" data-delivery-form>
+    {% if not is_edit and not retry and not source_order %}{% include 'inventory/_record_reuse.html' with reuse_key='deliveries' %}{% endif %}
     {% csrf_token %}
     {{ formset.management_form }}
     <div class="form-grid">
@@ -27,24 +28,13 @@
     <table class="lines-table">
       <thead><tr><th style="width:28%">产品名称</th><th>产品规格</th><th>收货客户</th><th style="width:12%">数量 *</th>
         <th style="width:14%">单价 *</th><th style="width:12%">金额</th><th>备注</th><th style="min-width:130px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">+ 添加产品</button></th></tr></thead>
-      <tbody class="lines-body" id="lines-body">
-        {% for f in formset %}
-        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}">
-          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td data-material-spec>—</td>
-          <td data-delivery-customer>{{ shipping_customer.name|default:"尚未选择" }}</td>
-          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td class="line-total"></td>
-          <td>{{ f.remark }}</td>
-          <td>
-            {{ f.id }}{% if f.instance.pk %}{{ f.DELETE }}{% endif %}
-            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
-          </td>
-        </tr>
+      <tbody class="lines-body" data-reuse-lines id="lines-body">
+        {% for f in formset %}{% include 'inventory/sales/_reuse_delivery_form_row.html' with last_line=forloop.last first_line=forloop.first %}
         {% endfor %}
       </tbody>
     </table>
+    {% if not is_edit and not retry and not source_order %}<template data-reuse-line>{% include 'inventory/sales/_reuse_delivery_form_row.html' with f=formset.empty_form last_line=False first_line=False %}</template>{% endif %}
+    <div class="totals">数量合计 <strong data-lines-quantity>—</strong></div>
     <div class="totals">明细合计：<b id="lines-sum">0.00</b>　应收 = 明细合计 − 折扣</div>
 
     <div class="form-actions">

@@ -11,11 +11,13 @@ from . import views_workspaces
 from . import views_reports
 from . import views_customer_orders, views_customer_po
 from . import views_tables
+from .record_reuse import record_reuse
 from . import views_purchases as po
 from . import views_product_completion as completion
 from .views_documents import assembly_edit
 
 urlpatterns = [
+    path('record-reuse/<slug:key>/', record_reuse, name='record_reuse'),
     path('tables/audit/<int:pk>/open/', views_tables.audit_open, name='audit_open'),
     path('tables/catalog/', views_tables.table_catalog, name='table_catalog'),
     path('tables/settings/prices/', views_tables.price_settings, name='table_price_settings'),

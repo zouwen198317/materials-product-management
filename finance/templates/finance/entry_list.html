@@ -93,6 +93,7 @@
       <tr id="finance-add-row" class="finance-add-row" {% if not new_entry_form.is_bound %}hidden{% endif %}><td colspan="13">
         <form method="post" enctype="multipart/form-data" action="{% url 'finance_list' %}" class="finance-add-form">
           {% csrf_token %}
+          {% include 'inventory/_record_reuse.html' with reuse_key='finance' %}
           <div class="finance-add-field">{{ new_entry_form.date.label_tag }}{{ new_entry_form.date }}{% for error in new_entry_form.date.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
           <div class="finance-add-field">{{ new_entry_form.voucher_no.label_tag }}{{ new_entry_form.voucher_no }}{% for error in new_entry_form.voucher_no.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>
           <div class="finance-add-field summary">{{ new_entry_form.summary.label_tag }}{{ new_entry_form.summary }}{% for error in new_entry_form.summary.errors %}<span class="finance-add-errors">{{ error }}</span>{% endfor %}</div>

@@ -246,7 +246,8 @@ def _product_form(request, pk=None):
                 messages.success(request, f'产品「{p.code} {p.name}」已' + ('更新' if pk else '创建，接下来请维护配方'))
                 return redirect('product_detail', pk=p.pk)
     return render(request, 'inventory/form_page.html', {
-        'form': form, 'title': '编辑产品档案' if pk else '新建产品', 'back': 'product_list'})
+        'form': form, 'title': '编辑产品档案' if pk else '新建产品', 'back': 'product_list',
+        'reuse_key': 'products' if not pk else ''})
 
 
 BomFormSet = inlineformset_factory(

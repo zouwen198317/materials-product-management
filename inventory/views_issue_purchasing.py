@@ -56,7 +56,7 @@ def quick_raw(request):
         return {'html': render_to_string('inventory/tables/fields.html', {'form': form}, request=request), **extra}
 
     if request.method == 'GET':
-        return JsonResponse(payload(ok=True))
+        return JsonResponse(payload(ok=True, reuse=reverse('record_reuse', args=['issue-raw'])))
     if not form.is_valid():
         return JsonResponse(payload(ok=False, errors=form.errors), status=400)
     with transaction.atomic():

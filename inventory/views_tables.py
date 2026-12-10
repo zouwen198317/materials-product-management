@@ -698,7 +698,13 @@ def table_form(request,key):
     if data is not None and not pk and key in ('customers','suppliers') and not data.get('code'):
         data['code']=m.DocSequence.next_no('KH' if key=='customers' else 'GYS')
     form=make_form(table,key,request.user,data,instance,initial)
-    if data is None:return JsonResponse(form_payload(request,key,table,form))
+    if data is None:
+        from .record_reuse import SOURCES
+        reuse = None
+        if not pk and key in SOURCES:
+            reuse = reverse('record_reuse', args=[key])
+        return JsonResponse(form_payload(request, key, table, form, reuse=reuse,
+                                         reuse_scope=initial.get('line_type') if key == 'plans' else None))
     # Duplicate names are a user decision, never a silent merge of different models.
     if table.model is not m.Item and not pk and 'name' in form.fields and data.get('name'):
         dup=base_queryset(key,table).filter(name__iexact=data['name']).first()

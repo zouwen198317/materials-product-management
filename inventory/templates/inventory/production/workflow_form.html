@@ -22,6 +22,7 @@
   {% if create and order and not items %}<p>该订单没有可排产的产品。</p>{% endif %}
   {% if not create or order and items or form.errors %}
   <form method="post">
+    {% if create %}{% include 'inventory/_record_reuse.html' with reuse_key='schedules' %}{% endif %}
     {% csrf_token %}
     {% if create and not from_order %}<input type="hidden" name="order" value="{{ order.pk }}">{% endif %}
     {% if create %}<div class="field"><label for="production-product">排产产品</label><select id="production-product" name="product"{% if not from_order %} required{% endif %}>

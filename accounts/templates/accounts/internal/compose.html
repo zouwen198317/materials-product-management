@@ -9,6 +9,7 @@
   {% if not linked %}<p><a href="{% url 'internal_documents' %}{{ origin_query }}#existing-documents">选择关联业务单据</a></p>{% endif %}
   <form method="post" enctype="multipart/form-data" class="internal-compose">
     {% csrf_token %}{{ form.key }}{{ form.key.errors }}{{ form.non_field_errors }}
+    {% if not linked %}{% if signing %}{% include 'inventory/_record_reuse.html' with reuse_key='internal-sign' %}{% else %}{% include 'inventory/_record_reuse.html' with reuse_key='internal-message' %}{% endif %}{% endif %}
     <div class="jbr-fields">
       <div class="field">{{ form.title.label_tag }}{{ form.title }}{{ form.title.errors }}</div>
       {% if form.signer %}<div class="field">{{ form.signer.label_tag }}{{ form.signer }}{{ form.signer.errors }}</div>{% endif %}

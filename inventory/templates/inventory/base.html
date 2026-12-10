@@ -249,6 +249,7 @@
       .act { gap:8px; }
       input[type=text], input[type=search], select, input[type=file] { min-width:0; max-width:100%; }
     }
+    .paper-signatures { display:none; }
     /* ---------- 打印：隐藏导航 ---------- */
     @media print {
       @page { size:auto; margin:12mm; }
@@ -269,6 +270,10 @@
       a { color:inherit !important; text-decoration:none !important; }
       .stat { box-shadow:none; border:1px solid #9ca3af; }
       .stats { break-inside:avoid; }
+      .paper-signatures { display:block !important; margin-top:8mm; break-inside:avoid; }
+      .paper-signatures td { height:17mm; white-space:pre-wrap; }
+      .paper-signatures th { width:20%; }
+      .paper-signatures h3 { break-after:avoid; }
     }
     /* ---------- 认证页（登录/注册） ---------- */
     .auth-page { min-height:100vh; display:flex; align-items:center; justify-content:center;
@@ -316,6 +321,10 @@
     .lines-table input[type=number], .lines-table input[type=text] {
       width:100%; min-width:0; padding:7px 9px; border:1px solid #d1d5db;
       border-radius:6px; font-size:13px; font-family:inherit;
+    }
+    .document-totals th, .document-totals td {background:#f1f5f9; font-weight:600; text-align:left}
+    @media screen and (max-width:760px) {
+      .wrap table:not(.finance-table) .document-totals td:empty {display:none}
     }
     .lines-table select { width:100%; min-width:0; padding:7px 9px; font-size:13px; }
     .lines-table .del { color:#dc2626; cursor:pointer; font-size:13px; background:none; border:none; }
@@ -453,22 +462,36 @@
   function wzRecalc() {
     document.querySelectorAll('form').forEach(function (form) {
       var sum=0;
+      var quantities = new Map();
+      var quantityOutput = form.querySelector('[data-lines-quantity]');
       form.querySelectorAll('tbody.lines-body tr').forEach(function (row) {
         if (row.style.display==='none' || row.querySelector('[name$="-DELETE"]:checked')) return;
         var quantity=row.querySelector('input[name$="-quantity"]');
         var price=row.querySelector('input[name$="-unit_price"]');
-        if (!quantity || !price) return;
-        var value=(parseFloat(quantity.value)||0)*(parseFloat(price.value)||0);
+        if (!quantity) return;
+        var value=(parseFloat(quantity.value)||0)*(parseFloat(price?.value)||0);
+        if (quantityOutput && quantity && Number(quantity.value) > 0) {
+          var selected = row.querySelector('select[name$="-item"], select[name$="-product"], select[name$="-component"]');
+          if (selected && selected.value) {
+            var unit = selected.selectedOptions[0]?.dataset.unit || '未标单位';
+            quantities.set(unit, (quantities.get(unit) || 0) + Math.round(Number(quantity.value) * 1000));
+          }
+        }
         var target=row.querySelector('.line-total');if(target)target.textContent=value.toFixed(2);sum+=value;
       });
+      if (quantityOutput) {
+        quantityOutput.textContent = [...quantities].map(([unit, quantity]) => `${quantity / 1000} ${unit}`).join(' · ') || '—';
+      }
       var out=form.querySelector('#lines-sum');if(out)out.textContent=sum.toFixed(2);
     });
   }
   document.addEventListener('input', wzRecalc);
+  document.addEventListener('change', wzRecalc);
   document.addEventListener('DOMContentLoaded', wzRecalc);
   </script>
 
-  <script src="{% static 'factory/tables.js' %}?v=audit-links-20261209" defer></script>
+  <script src="{% static 'factory/tables.js' %}?v=record-reuse-20261210" defer></script>
+  <script src="{% static 'factory/record_reuse.js' %}?v=20261210" defer></script>
   {% if exchange_currencies %}<script src="{% static 'factory/currency.js' %}?v=compact-layout-20261204" defer></script>{% endif %}
 </body>
 </html>

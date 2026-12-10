@@ -120,7 +120,7 @@ def category_create(request):
         messages.success(request, f'分类「{cat.name}」已创建，新建物料时即可选择')
         return redirect('category_list')
     return render(request, 'inventory/form_page.html', {
-        'form': form, 'title': '新建原料分类', 'back': 'category_list'})
+        'form': form, 'title': '新建原料分类', 'back': 'category_list', 'reuse_key': 'categories',})
 
 
 @login_required

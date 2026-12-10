@@ -147,7 +147,7 @@ def supplier_create(request):
         messages.success(request, f'供应商「{s.name}」已创建')
         return redirect('supplier_list')
     return render(request, 'inventory/form_page.html', {
-        'form': form, 'title': '新建供应商', 'back': 'supplier_list'})
+        'form': form, 'title': '新建供应商', 'back': 'supplier_list', 'reuse_key': 'suppliers',})
 
 
 @login_required

@@ -37,6 +37,14 @@ async function openSimple(key,params={},options={}){
   const cancel=button('取消',()=>options.inlineContainer?options.inlineContainer.replaceChildren():d.close());actions.append(cancel);
   host.append(feedback,fields,actions);d.append(host);
   const load=await api(endpoint);fields.innerHTML=load.html;enhanceSelectors(fields);
+  if(load.reuse){
+    const reuse=node('div',undefined,'jbr-toolbar reuse-toolbar');
+    const trigger=node('button','从已有记录带入','btn btn-ghost btn-sm');trigger.type='button';
+    trigger.dataset.recordReuse=load.reuse;
+    if(load.reuse_scope)trigger.dataset.reuseScope=load.reuse_scope;
+    const status=node('span',undefined,'muted');status.role='status';status.dataset.reuseStatus='';
+    reuse.append(trigger,status);fields.before(reuse);
+  }
   if(key==='plans'){
     const update=()=>{const task=$('[name=line_type]',fields)?.value==='task';['item','quantity','unit_price'].forEach(n=>{const f=$(`[name=${n}]`,fields);if(f){f.closest('.field').hidden=task;if(task)f.value='';}});};
     fields.addEventListener('change',e=>{if(e.target.name==='line_type')update();});update();

@@ -17,6 +17,7 @@
     {% if form %}<details class="no-print"{% if form_open %} open{% endif %}>
       <summary class="btn btn-primary">＋新建申请</summary>
       <form method="post" action="{{ request.path }}">{% csrf_token %}
+    {% include 'inventory/_record_reuse.html' with reuse_key='engineering-tests' reuse_scope=reuse_department %}
         {% include 'inventory/engineering_tests/fields.html' %}
         <div class="form-actions"><button class="btn btn-primary" type="submit">提交工程部</button></div>
       </form>

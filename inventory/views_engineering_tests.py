@@ -176,7 +176,7 @@ def request_list(request, department):
         return _export_list(rows, LISTS[department][1])
     page = None if fmt == 'print' else Paginator(rows, 25).get_page(request.GET.get('page'))
     return render(request, 'inventory/engineering_tests/list.html', {
-        'title': LISTS[department][1], 'form': form, 'form_open': request.method == 'POST' or request.GET.get('new') == '1',
+        'title': LISTS[department][1], 'form': form, 'reuse_department': department, 'form_open': request.method == 'POST' or request.GET.get('new') == '1',
         'rows': rows if page is None else page, 'page': page, 'page_query': page_query,
         'q': q, 'status': status, 'status_choices': TestRequest.Status.choices, 'printing': fmt == 'print',
     })

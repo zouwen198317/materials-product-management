@@ -1,0 +1,9 @@
+<tr class="{% if last_line and f.empty_permitted %}empty-form{% endif %}"{% if f.DELETE.value %} style="display:none"{% endif %}>
+            <td>{{ f.component }}{{ f.component.errors }}{{ f.non_field_errors }}</td><td data-material-spec>—</td>
+            <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.remark }}{{ f.remark.errors }}</td>
+            <td>
+              {{ f.id }}{{ f.DELETE }}
+              <button type="button" class="del" aria-label="删除原料行" onclick="wzDelLine(this)">×</button>
+            </td>
+          </tr>

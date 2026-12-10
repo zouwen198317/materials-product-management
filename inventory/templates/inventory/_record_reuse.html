@@ -1,0 +1,4 @@
+<div class="jbr-toolbar reuse-toolbar" style="grid-column:1/-1">
+  <button type="button" class="btn btn-ghost btn-sm" {% if reuse_append %}data-reuse-append="{{ reuse_append }}" {% endif %}data-record-reuse="{% url 'record_reuse' reuse_key %}"{% if reuse_scope %} data-reuse-scope="{{ reuse_scope }}"{% endif %}>{% if reuse_label %}{{ reuse_label }}{% else %}从已有记录带入{% endif %}</button>
+  <span class="muted" role="status" data-reuse-status></span>
+</div>

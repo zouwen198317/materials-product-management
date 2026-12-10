@@ -7,6 +7,7 @@
   {% if item %}<p style="margin-bottom:12px"><a href="{% url 'item_price_history' item.pk %}">查看该物料完整单价历史</a></p>{% endif %}
   <form method="post" class="form-grid" id="item-form">
     {% csrf_token %}
+    {% if reuse_key %}{% include 'inventory/_record_reuse.html' with reuse_key=reuse_key %}{% endif %}
     {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 

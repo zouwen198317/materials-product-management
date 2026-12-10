@@ -252,7 +252,9 @@ def form_view(request, row=None, *, json_mode=False):
             return redirect('supplier_return_detail', pk=result.pk)
     if json_mode:
         return JsonResponse({'ok': not form.errors, 'html': render_to_string('inventory/tables/fields.html', {'form': form}, request),
-                             'errors': form.errors}, status=400 if form.errors else 200)
+                             'errors': form.errors,
+                             'reuse': reverse('record_reuse', args=['supplier-returns']) if not row else None},
+                            status=400 if form.errors else 200)
     return render(request, 'inventory/procurement/return_form.html', {'form': form, 'record': row, 'url': list_url()},
                   status=400 if form.errors else 200)
 

@@ -17,6 +17,7 @@
     <details id="sample-application" class="no-print"{% if form.is_bound or request.GET.new == '1' %} open{% endif %}>
       <summary class="btn btn-primary">＋新增成品样品领用申请</summary>
       <form method="post" action="{% url 'finished_sample_list' %}">{% csrf_token %}
+    {% include 'inventory/_record_reuse.html' with reuse_key='finished-samples' %}
         {% include 'inventory/engineering_tests/fields.html' %}
         <div class="form-actions"><button type="submit" class="btn btn-primary">提交申请</button></div>
       </form>

@@ -30,6 +30,7 @@
   <div class="label-layout">
     <form class="label-editor" method="post" data-label-editor data-choice-url="{% url 'engineering_label_choices' %}">
       {% csrf_token %}
+    {% if request.resolver_match.url_name == 'engineering_label_create' %}{% include 'inventory/_record_reuse.html' with reuse_key='labels' %}{% endif %}
       {% if form.non_field_errors %}<div class="span-row msg error">{{ form.non_field_errors }}</div>{% endif %}
       <div class="span-row"><button type="button" class="btn btn-ghost" data-label-choice="record" data-choice-title="从档案带入" hidden>从产品 / 原料档案带入</button></div>
       {% for field in form %}<div class="field{% if field.name == 'specification' or field.name == 'conductivity' or field.name == 'correction_reason' %} span-row{% endif %}">

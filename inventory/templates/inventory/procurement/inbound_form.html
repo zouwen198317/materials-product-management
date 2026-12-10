@@ -5,6 +5,7 @@
 <div class="card">
   <h2>{{ title }}</h2>
   <form method="post">
+    {% if not is_edit and not preset_valid %}{% include 'inventory/_record_reuse.html' with reuse_key='inbound' %}{% endif %}
     {% csrf_token %}
     {{ formset.management_form }}
 
@@ -50,25 +51,13 @@
           <th style="width:12%">单价</th><th style="width:10%">金额</th>
           <th>备注</th><th style="min-width:130px"><button type="button" class="btn btn-ghost btn-sm" onclick="wzAddLine(this)">+ 添加物料</button></th></tr>
       </thead>
-      <tbody class="lines-body" id="lines-body">
-        {% for f in formset %}
-        <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}">
-          {{ f.id }}
-          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td data-inbound-spec>—</td>
-          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-          <td class="line-total"></td>
-          <td>{{ f.remark }}</td>
-          <td>
-            {% for h in f.hidden_fields %}{{ h }}{% endfor %}
-            {% if f.instance.pk %}{{ f.DELETE }}{% endif %}
-            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
-          </td>
-        </tr>
+      <tbody class="lines-body" data-reuse-lines id="lines-body">
+        {% for f in formset %}{% include 'inventory/procurement/_reuse_inbound_form_row.html' with last_line=forloop.last first_line=forloop.first %}
         {% endfor %}
       </tbody>
     </table>
+    {% if not is_edit and not preset_valid %}<template data-reuse-line>{% include 'inventory/procurement/_reuse_inbound_form_row.html' with f=formset.empty_form last_line=False first_line=False %}</template>{% endif %}
+    <div class="totals">数量合计 <strong data-lines-quantity>—</strong></div>
     <div class="totals">金额合计：<b id="lines-sum">0.00</b></div>
 
     <div class="form-actions">

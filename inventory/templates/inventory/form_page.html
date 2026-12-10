@@ -6,6 +6,7 @@
   <h2>{{ title }}</h2>
   <form method="post" class="form-grid">
     {% csrf_token %}
+    {% if reuse_key %}{% include 'inventory/_record_reuse.html' with reuse_key=reuse_key %}{% endif %}
     {% for field in form %}
       <div class="field">
         <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>

@@ -1,0 +1,11 @@
+<tr class="{% if last_line and f.empty_permitted %}empty-form{% endif %}" {% if f.DELETE.value %}style="display:none"{% endif %}>
+          <td>{{ f.item }}{% for e in f.item.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          <td data-material-spec>—</td>
+          <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
+          {% if show_price %}<td>{{ f.unit_price }}{% for e in f.unit_price.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td><td class="line-total"></td>{% endif %}
+          <td>{{ f.remark }}{{ f.remark.errors }}{{ f.non_field_errors }}</td>
+          <td>
+            {{ f.id }}<span hidden>{{ f.DELETE }}</span>
+            <button type="button" class="del" onclick="wzDelLine(this)">×</button>
+          </td>
+        </tr>

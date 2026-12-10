@@ -270,7 +270,7 @@ def customer_create(request):
         messages.success(request, f'客户「{c.name}」已创建')
         return redirect('customer_list')
     return render(request, 'inventory/form_page.html', {
-        'form': form, 'title': '新建客户', 'back': 'customer_list'})
+        'form': form, 'title': '新建客户', 'back': 'customer_list', 'reuse_key': 'customers',})
 
 
 @login_required

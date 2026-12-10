@@ -6,12 +6,14 @@
   {% if order.customer_order_id %}<p>来源客户订单：<a href="{% url 'order_department_document' order.customer_order_id 'procurement' %}">{{ order.customer_order.order_no }}</a></p>{% endif %}
   {% if order.issue_request_id %}<p>来源领料需求：<a href="{% url 'issue_purchase_detail' order.issue_request_id %}">{{ order.issue_request.number }}</a></p>{% endif %}
   <form method="post">{% csrf_token %}{{ formset.management_form }}
+    {% if not order.pk and not order.issue_request_id and not order.customer_order_id %}{% include 'inventory/_record_reuse.html' with reuse_key='purchases' %}{% endif %}
     {{ form.non_field_errors }}{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
     <div class="form-grid">{% for field in form.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
     <h2 style="margin-top:20px">采购物料 <button class="btn btn-ghost btn-sm" type="button" id="purchase-line-add">＋添加物料</button></h2>
     {{ formset.non_form_errors }}
-    <div id="purchase-lines">{% for line in formset %}{% include 'inventory/purchases/edit_line.html' with line=line %}{% endfor %}</div>
-    <template id="purchase-empty-line">{% include 'inventory/purchases/edit_line.html' with line=formset.empty_form %}</template>
+    <div id="purchase-lines" data-reuse-lines>{% for line in formset %}{% include 'inventory/purchases/edit_line.html' with line=line %}{% endfor %}</div>
+    <template id="purchase-empty-line" data-reuse-line>{% include 'inventory/purchases/edit_line.html' with line=formset.empty_form %}</template>
+    <p class="totals">数量合计 <strong id="purchase-quantity-total">—</strong>　金额合计 <strong id="purchase-amount-total">—</strong></p>
     <div class="form-actions"><button class="btn btn-primary">保存草稿</button><a class="btn btn-ghost" href="{% if order.pk %}{% url 'purchase_detail' order.pk %}{% else %}{% url 'purchase_list' %}{% endif %}">返回</a></div>
   </form>
 </section>
@@ -19,6 +21,30 @@
 (() => {
   const rows = document.getElementById('purchase-lines'), total = document.getElementById('id_lines-TOTAL_FORMS');
   const template = document.getElementById('purchase-empty-line');
+  const quantityTotal = document.getElementById('purchase-quantity-total');
+  const amountTotal = document.getElementById('purchase-amount-total');
+  function recalculate() {
+    const quantities = new Map();
+    let cents = 0;
+    let hasPrice = false;
+    for (const row of rows.querySelectorAll('fieldset:not([hidden])')) {
+      const item = row.querySelector('[name$="-item"]');
+      const quantity = Number(row.querySelector('[name$="-quantity"]').value);
+      if (!item.value || quantity <= 0) continue;
+      const unit = row.querySelector('[name$="-unit"]').value.trim() || item.selectedOptions[0]?.dataset.unit || '未标单位';
+      const thousandths = Math.round(quantity * 1000);
+      quantities.set(unit, (quantities.get(unit) || 0) + thousandths);
+      const price = row.querySelector('[name$="-unit_price"]').value;
+      if (price !== '') {
+        cents += Math.round(thousandths * Math.round(Number(price) * 100) / 1000);
+        hasPrice = true;
+      }
+    }
+    quantityTotal.textContent = [...quantities].map(([unit, quantity]) => `${quantity / 1000} ${unit}`).join(' · ') || '—';
+    amountTotal.textContent = hasPrice ? `CNY ${(cents / 100).toFixed(2)}` : '—';
+  }
+  rows.addEventListener('input', recalculate);
+  rows.addEventListener('change', recalculate);
   document.getElementById('purchase-line-add').addEventListener('click', () => {
     const index = Number(total.value);
     if (index >= 100) return;
@@ -31,8 +57,10 @@
     const row = button.closest('fieldset'), input = row.querySelector('input[name$="-DELETE"]');
     input.checked = true;
     row.hidden = true;
+    recalculate();
   });
   for (const row of rows.querySelectorAll('fieldset')) if (row.querySelector('input[name$="-DELETE"]').checked) row.hidden = true;
+  recalculate();
 })();
 </script>
 {% endblock %}

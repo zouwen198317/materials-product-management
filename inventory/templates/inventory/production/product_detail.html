@@ -1,5 +1,5 @@
 {% extends "inventory/base.html" %}
-{% load jbr_money %}
+{% load jbr_money jbr_quantities %}
 {% block title %}{{ product.name }} - 产品详情 - {{ brand_name }}{% endblock %}
 
 {% block content %}
@@ -43,6 +43,11 @@
       </tr>
       {% endfor %}
     </tbody>
+    {% quantity_totals rows 'b.component.unit' 'b.quantity' as totals %}
+    <tfoot class="document-totals"><tr><th scope="row" colspan="3">单件用量合计</th>
+      <td>{% include 'inventory/_quantity_totals.html' %}</td><td colspan="4"></td>
+      {% if show_price %}<td>已计价合计</td><td>{{ known_cost|cny }}</td>{% endif %}
+    </tr></tfoot>
   </table>
   {% if show_price %}<p style="margin-top:8px"><strong>单件已计价原料合计：{{ known_cost|cny }}</strong>{% if missing_prices %} · {{ missing_prices }} 项无有效价格{% endif %}</p>{% endif %}
   {% else %}<p>该产品暂无原料明细。</p>
@@ -53,24 +58,17 @@
     <form method="post" novalidate style="margin-top:8px">
       {% csrf_token %}
       {{ formset.management_form }}
+      {% include 'inventory/_record_reuse.html' with reuse_key='bom' reuse_label='从已有配方带入原料' reuse_append='bom' %}
       {% for e in formset.non_form_errors %}<div class="msg error">{{ e }}</div>{% endfor %}
       <button type="button" class="btn btn-primary btn-sm" onclick="wzAddLine(this)">＋添加原料</button>
       <table class="lines-table">
         <thead><tr><th style="width:35%">原料名称</th><th>原料规格</th><th style="width:18%">单件用量 *</th><th>备注</th><th>操作</th></tr></thead>
-        <tbody class="lines-body" id="lines-body">
-          {% for f in formset %}
-          <tr class="{% if forloop.last and f.empty_permitted %}empty-form{% endif %}"{% if f.DELETE.value %} style="display:none"{% endif %}>
-            <td>{{ f.component }}{{ f.component.errors }}{{ f.non_field_errors }}</td><td data-material-spec>—</td>
-            <td>{{ f.quantity }}{% for e in f.quantity.errors %}<div style="color:#dc2626;font-size:11px">{{ e }}</div>{% endfor %}</td>
-            <td>{{ f.remark }}{{ f.remark.errors }}</td>
-            <td>
-              {{ f.id }}{{ f.DELETE }}
-              <button type="button" class="del" aria-label="删除原料行" onclick="wzDelLine(this)">×</button>
-            </td>
-          </tr>
-          {% endfor %}
+        <tbody class="lines-body" data-reuse-lines id="lines-body">
+          {% for f in formset %}{% include 'inventory/production/_bom_form_row.html' with last_line=forloop.last %}{% endfor %}
         </tbody>
       </table>
+      <template data-reuse-line>{% include 'inventory/production/_bom_form_row.html' with f=formset.empty_form last_line=False %}</template>
+      <p class="totals">单件用量合计 <strong data-lines-quantity>—</strong></p>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">保存原料明细</button>
       </div>

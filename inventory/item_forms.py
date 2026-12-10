@@ -191,7 +191,7 @@ def item_create(request):
         hide_item_prices(form, request.user)
     return render(request, 'inventory/item_form.html', {
         'form': form,
-        'title': '新建原料',
+        'title': '新建原料', 'reuse_key': 'items',
     })
 
 
