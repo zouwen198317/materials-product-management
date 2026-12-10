@@ -33,6 +33,8 @@ Technical contact: **18046991280**
 
 ## Support the project
 
-Open-source maintenance takes time. If this project is useful to you, scan the WeChat QR code to make a voluntary donation and support ongoing maintenance and the development and open-source release of the upcoming measurement feature. Thank you for your support!
+Open-source maintenance takes time. If this project is useful to you, scan the WeChat or Alipay QR code to make a voluntary donation and support ongoing maintenance and the development and open-source release of the upcoming measurement feature. Thank you for your support!
 
-<img src="docs/images/wechat-donation.png" alt="WeChat donation QR code" width="300">
+| WeChat Pay | Alipay |
+| --- | --- |
+| <a href="docs/images/wechat-donation.png"><img src="docs/images/wechat-donation.png" alt="WeChat donation QR code" width="300"></a> | <a href="docs/images/alipay-donation.png"><img src="docs/images/alipay-donation.png" alt="Alipay donation QR code" width="300"></a> |

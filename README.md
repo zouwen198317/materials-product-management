@@ -33,6 +33,8 @@ python manage.py runserver 127.0.0.1:8000
 
 ## 支持开源
 
-开源维护不易。如果这个项目对你有帮助，欢迎微信扫码随心乐捐，支持项目持续维护，以及后续尺寸测量功能的开发与开源。感谢支持！
+开源维护不易。如果这个项目对你有帮助，欢迎使用微信或支付宝扫码随心乐捐，支持项目持续维护，以及后续尺寸测量功能的开发与开源。感谢支持！
 
-<img src="docs/images/wechat-donation.png" alt="微信乐捐收款码" width="300">
+| 微信支付 | 支付宝 |
+| --- | --- |
+| <a href="docs/images/wechat-donation.png"><img src="docs/images/wechat-donation.png" alt="微信乐捐收款码" width="300"></a> | <a href="docs/images/alipay-donation.png"><img src="docs/images/alipay-donation.png" alt="支付宝乐捐收款码" width="300"></a> |
