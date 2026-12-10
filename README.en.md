@@ -38,3 +38,5 @@ Open-source maintenance takes time. If this project is useful to you, scan the W
 | WeChat Pay | Alipay |
 | --- | --- |
 | <a href="docs/images/wechat-donation.png"><img src="docs/images/wechat-donation.png" alt="WeChat donation QR code" width="300"></a> | <a href="docs/images/alipay-donation.png"><img src="docs/images/alipay-donation.png" alt="Alipay donation QR code" width="300"></a> |
+
+**Open to opportunities: Machine vision software development**

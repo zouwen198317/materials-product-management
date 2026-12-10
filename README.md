@@ -38,3 +38,5 @@ python manage.py runserver 127.0.0.1:8000
 | 微信支付 | 支付宝 |
 | --- | --- |
 | <a href="docs/images/wechat-donation.png"><img src="docs/images/wechat-donation.png" alt="微信乐捐收款码" width="300"></a> | <a href="docs/images/alipay-donation.png"><img src="docs/images/alipay-donation.png" alt="支付宝乐捐收款码" width="300"></a> |
+
+**寻找机会：视觉软件开发**
