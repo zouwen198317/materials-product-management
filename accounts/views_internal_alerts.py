@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST, require_safe
 
-from .internal_messages import department_deliveries, department_unread_counts, personal_message_counts
+from .internal_messages import department_deliveries, department_message_counts, personal_message_counts
 from .models import InternalAlertPopup, InternalDecision as Decision, InternalDelivery, InternalMessage, InternalMessageKind as Kind
 
 
@@ -43,10 +43,14 @@ def entry(message):
 def feed(request):
     rows = alerts_for(request.user)
     popup = rows.filter(needs_popup=True, popup_seen=False).order_by('pk').first()
+    personal = personal_message_counts(request.user)
+    departments = department_message_counts(request.user)
     return JsonResponse({'notices': [entry(message) for message in rows.order_by('-pk')[:30]],
                          'popup': popup.pk if popup else None,
-                         'unread_counts': {'personal': personal_message_counts(request.user)['unread'],
-                                           'departments': department_unread_counts(request.user)}})
+                         'message_counts': {'personal': personal, 'departments': departments},
+                         'pending_counts': {'personal': personal['pending'],
+                                            'departments': {code: counts['pending'] for code, counts in departments.items()
+                                                            if counts['pending']}}})
 
 
 @login_required

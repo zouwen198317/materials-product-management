@@ -27,7 +27,8 @@ from inventory.table_registry import CATALOG, can_write
 from inventory.table_services import audit
 
 from .departments import DEPARTMENTS, DEPARTMENT_LABELS, can_manage_schedules, departments_for_user
-from .internal_messages import department_deliveries, department_read_status, personal_deliveries, personal_messages, publish
+from .internal_messages import (DEPARTMENT_PENDING, DEPARTMENT_SIGN, UNHANDLED_MESSAGE, department_deliveries,
+                                department_read_status, personal_deliveries, personal_messages, personal_sign_filter, publish)
 from .message_attachments import LIMIT, MAX_MB, MessageFilesField, attachment_transaction
 from .models import InternalAttachment, InternalDepartmentRead
 from .models import InternalDecision as Decision, InternalDelivery, InternalMessage as Message
@@ -143,12 +144,6 @@ class SignForm(forms.Form):
     opinion = forms.CharField(label='签核意见', max_length=2000, widget=forms.Textarea(attrs={'rows': 3}))
 
 
-def personal_pending(user):
-    rows = Message.objects.filter(decision=Decision.PENDING).filter(
-        Q(kind=Kind.REQUEST, signer=user) | Q(kind=Kind.WORKFLOW, deliveries__recipient=user)).distinct()
-    return rows if user.can_manage_users() else rows.exclude(source_kind='registration')
-
-
 def may_handle(user):
     return user.is_admin_role or user.role != Role.VIEWER
 
@@ -181,7 +176,7 @@ def list_context(request, queryset, title, tab, code=''):
         department_documents = may_view_document(user, code)
     for row in page:
         item = row.message if isinstance(row, InternalDelivery) else row
-        row.can_handle = bool(code) and may_handle(user)
+        row.can_handle = bool(code) and not item.decision and may_handle(user)
         row.has_followup = bool(item.source_id and item.source_kind in (*LINKED_NOTICES, 'shipment', 'outbound_approval'))
         if item.source_kind in ('engineering_test', 'issue_purchase', 'finished_sample'):
             row.test_request_link = document_link(user, item.source_kind, item.source_id)
@@ -240,15 +235,17 @@ def inbox(request):
                                                          Q(source_kind__in=LINKED_NOTICES))
         if not user.can_manage_users():
             rows = rows.exclude(source_kind='registration')
-    elif tab == 'sign':
-        rows = personal_pending(user)
     else:
-        tab = tab if tab in ('unread', 'pending', 'handled') else 'inbox'
+        tab = tab if tab in ('unread', 'pending', 'sign', 'handled') else 'inbox'
         rows = personal_deliveries(user).select_related('message')
         if tab == 'unread':
             rows = rows.filter(read_at__isnull=True)
-        elif tab in ('pending', 'handled'):
-            rows = rows.filter(handled=(tab == 'handled')).exclude(message__decision__in=Decision.values)
+        elif tab == 'sign':
+            rows = rows.filter(personal_sign_filter(user))
+        elif tab == 'pending':
+            rows = rows.filter(UNHANDLED_MESSAGE)
+        elif tab == 'handled':
+            rows = rows.filter(handled=True, message__decision='')
     return render(request, 'accounts/internal/list.html', list_context(request, rows, '个人信息平台', tab))
 
 
@@ -260,11 +257,15 @@ def department_inbox(request, code):
     tab = request.GET.get('tab', 'pending')
     if tab == 'unread':
         rows = rows.filter(is_read=False)
+    elif tab == 'unhandled':
+        rows = rows.filter(UNHANDLED_MESSAGE)
+    elif tab == 'sign':
+        rows = rows.filter(DEPARTMENT_SIGN)
     elif tab == 'handled':
-        rows = rows.filter(handled=True)
+        rows = rows.exclude(DEPARTMENT_PENDING)
     elif tab != 'all':
         tab = 'pending'
-        rows = rows.filter(handled=False)
+        rows = rows.filter(DEPARTMENT_PENDING)
     return render(request, 'accounts/internal/list.html',
                   list_context(request, rows, f'{DEPARTMENT_LABELS[code]}信息面板', tab, code))
 
@@ -405,7 +406,7 @@ def detail_context(request, message, delivery=None, code='', form=None):
         personal_messages(user).filter(pk=message.reference_id).exists())
     return {
         'item': message, 'delivery': delivery, 'department': code, 'department_name': DEPARTMENT_LABELS.get(code),
-        'can_handle': bool(code) and may_handle(user),
+        'can_handle': bool(code) and not message.decision and may_handle(user),
         'can_sign': not code and pending and message.signer_id == user.pk and (not message.source_kind or linked is not None),
         'can_cancel': not code and pending and message.sender_id == user.pk,
         'form': form or SignForm(), 'linked': linked,
@@ -443,6 +444,8 @@ def department_detail(request, code, pk):
             raise PermissionDenied('无效操作。')
         with transaction.atomic():
             delivery = get_object_or_404(box.select_for_update(), message_id=pk)
+            if delivery.message.decision:
+                raise PermissionDenied('签核状态由单据处理流程更新。')
             target = action == 'handle'
             if target != delivery.handled:
                 delivery.handled, delivery.handled_at = target, timezone.now()

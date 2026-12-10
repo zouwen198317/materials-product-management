@@ -12,8 +12,8 @@
 
 {% if internal_counts %}
 <nav class="jbr-toolbar internal-workspace" aria-label="信息面板">
-  <a class="btn btn-ghost" href="{% url 'internal_inbox' %}">个人信息箱<span class="internal-count" data-unread-personal>（{{ internal_counts.unread }}）</span>{% if internal_counts.sign %} <span class="internal-red internal-count">{{ internal_counts.sign }} 待签核</span>{% endif %}</a>
-  {% for board in internal_boards %}{% if is_all_departments or board.code == department_code %}<a class="btn btn-ghost" href="{{ board.url }}">{{ board.label }}信息面板<span class="internal-count" data-unread-department="{{ board.code }}">（{{ board.unread }}）</span></a>{% endif %}{% endfor %}
+  <a class="btn btn-ghost" href="{% url 'internal_inbox' %}">个人信息箱{% include 'inventory/_message_badges.html' with counts=internal_counts only %}</a>
+  {% for board in internal_boards %}{% if is_all_departments or board.code == department_code %}<a class="btn btn-ghost" href="{{ board.url }}">{{ board.label }}信息面板{% include 'inventory/_message_badges.html' with counts=board.counts department_code=board.code only %}</a>{% endif %}{% endfor %}
 </nav>
 {% endif %}
 

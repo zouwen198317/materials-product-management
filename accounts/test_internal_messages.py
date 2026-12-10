@@ -2,9 +2,10 @@ from uuid import uuid4
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from .internal_messages import publish
-from .models import InternalDelivery, InternalMessage, InternalMessageKind, User
+from .internal_messages import department_message_counts, personal_message_counts, publish
+from .models import InternalDecision, InternalDelivery, InternalMessage, InternalMessageKind, User
 
 
 class InternalMessagesTests(TestCase):
@@ -41,8 +42,8 @@ class InternalMessagesTests(TestCase):
         self.client.force_login(self.cc)
         self.assertEqual(self.client.get(department).status_code, 403)
         self.assertEqual(self.client.post(department, {'action': 'handle'}).status_code, 403)
-        self.assertContains(self.client.get(personal), '标为已读')
-        self.assertEqual(self.client.post(self.url('internal_read', message.pk)).status_code, 302)
+        self.assertIsNone(message.deliveries.get(recipient=self.cc).read_at)
+        self.assertContains(self.client.get(personal), '验收请求')
         self.assertTrue(message.deliveries.get(recipient=self.cc).read_at)
         self.assertFalse(message.deliveries.get(department='production').handled)
         self.client.force_login(self.admin)
@@ -100,3 +101,59 @@ class InternalMessagesTests(TestCase):
             detail = self.client.get(self.url('internal_detail', record.pk))
             self.assertContains(detail, f'<h2><span class="internal-count internal-kind-{record.kind}">'
                                         f'{record.get_kind_display()}</span> {record.title}</h2>', html=True)
+
+    def test_platform_counts_stay_until_handled_or_signed(self):
+        notice = publish(key='pending-count:notice', title='待办理通知', sender=self.sender,
+                         users=(self.signer.pk,), departments=('production',))
+
+        direct = notice.deliveries.get(recipient=self.signer)
+        direct.read_at = timezone.now()
+        direct.save(update_fields=['read_at'])
+        self.assertEqual(personal_message_counts(self.signer)['pending'], 1)
+
+        self.client.force_login(self.signer)
+        self.assertEqual(self.client.get(self.url('department_message_detail', 'production', notice.pk)).status_code, 200)
+        self.assertEqual(department_message_counts(self.signer)['production']['pending'], 1)
+        workspace = self.client.get(self.url('workspace_home'))
+        self.assertContains(workspace, 'data-message-count="total" title="信息总数">（1）</span>')
+        self.assertContains(workspace, 'data-message-department="production"')
+        self.assertContains(workspace, '未处理<span data-message-count="unhandled">（1）</span>')
+        self.assertContains(workspace, '未签核<span data-message-count="sign">（0）</span>')
+
+        self.assertEqual(self.client.post(self.url('department_message_detail', 'production', notice.pk),
+                                          {'action': 'handle'}).status_code, 302)
+        self.assertEqual(department_message_counts(self.signer)['production']['pending'], 0)
+        self.assertEqual(self.client.post(self.url('internal_read', notice.pk), {'action': 'handle'}).status_code, 302)
+        self.assertEqual(personal_message_counts(self.signer)['pending'], 0)
+
+        request = publish(key='pending-count:sign', title='待签核请求', sender=self.sender,
+                          kind=InternalMessageKind.REQUEST, signer=self.signer, decision=InternalDecision.PENDING,
+                          users=(self.cc.pk,), departments=('production',))
+        department_list = self.url('department_messages', 'production')
+        self.client.get(self.url('internal_detail', request.pk))
+        self.client.get(self.url('department_message_detail', 'production', request.pk))
+        self.assertEqual(personal_message_counts(self.signer)['pending'], 1)
+        self.assertEqual(personal_message_counts(self.cc)['pending'], 0)
+        self.assertEqual(department_message_counts(self.signer)['production']['pending'], 1)
+        self.assertContains(self.client.get(department_list), request.title)
+        for path, filter_tab in ((department_list, 'unhandled'), (self.url('internal_inbox'), 'pending')):
+            self.assertNotContains(self.client.get(path, {'tab': filter_tab}), request.title)
+            self.assertContains(self.client.get(path, {'tab': 'sign'}), request.title)
+        self.assertEqual(self.client.get(self.url('internal_alert_feed')).json()['message_counts'], {
+            'personal': {'total': 2, 'unread': 0, 'unhandled': 0, 'sign': 1, 'pending': 1},
+            'departments': {'production': {'total': 2, 'unhandled': 0, 'sign': 1, 'pending': 1}},
+        })
+        self.assertEqual(self.client.get(self.url('internal_alert_feed')).json()['pending_counts'], {
+            'personal': 1, 'departments': {'production': 1},
+        })
+
+        request.decision = InternalDecision.APPROVED
+        request.save(update_fields=['decision'])
+        self.assertEqual(personal_message_counts(self.signer)['pending'], 0)
+        self.assertEqual(department_message_counts(self.signer)['production']['pending'], 0)
+        self.assertNotContains(self.client.get(department_list), request.title)
+        self.assertContains(self.client.get(department_list, {'tab': 'handled'}), request.title)
+        self.assertEqual(department_message_counts(self.signer)['production'], {
+            'total': 2, 'unhandled': 0, 'sign': 0, 'pending': 0,
+        })
+        self.assertEqual(personal_message_counts(self.signer)['total'], 2)

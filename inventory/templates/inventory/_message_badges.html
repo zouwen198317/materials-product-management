@@ -1,0 +1,5 @@
+<span class="message-badges" data-message-scope="{% if department_code or scope == 'department' %}department{% else %}personal{% endif %}"{% if department_code %} data-message-department="{{ department_code }}"{% endif %}>
+  <span class="internal-count" data-message-count="total" title="信息总数">（{{ counts.total|default:0 }}）</span>
+  <span class="internal-count">未处理<span data-message-count="unhandled">（{{ counts.unhandled|default:0 }}）</span></span>
+  <span class="internal-count internal-red">未签核<span data-message-count="sign">（{{ counts.sign|default:0 }}）</span></span>
+</span>

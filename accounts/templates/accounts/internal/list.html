@@ -10,19 +10,24 @@
     <a class="btn btn-ghost" href="{% url 'internal_sign_compose' %}{% if department %}?department={{ department }}{% endif %}">发起签核</a>
   </div>
   {% if department and internal_boards|length > 1 %}<nav class="jbr-toolbar internal-tabs" aria-label="选择部门">
-  {% for board in internal_boards %}<a class="btn btn-ghost btn-sm" href="{{ board.url }}"{% if department == board.code %} aria-current="page"{% endif %}>{{ board.label }}<span class="internal-count" data-unread-department="{{ board.code }}">（{{ board.unread }}）</span></a>{% endfor %}</nav>{% endif %}
-  <nav class="jbr-toolbar internal-tabs" aria-label="消息分类">
+  {% for board in internal_boards %}<a class="btn btn-ghost btn-sm" href="{{ board.url }}"{% if department == board.code %} aria-current="page"{% endif %}>{{ board.label }}{% include 'inventory/_message_badges.html' with counts=board.counts department_code=board.code only %}</a>{% endfor %}</nav>{% endif %}
+  <nav class="jbr-toolbar internal-tabs" aria-label="消息分类"
+       data-message-scope="{% if department %}department{% else %}personal{% endif %}"{% if department %} data-message-department="{{ department }}"{% endif %}>
     {% if department %}
+      {% with counts=internal_active_board.counts %}
+      <a class="btn btn-ghost" href="?tab=all" {% if tab == 'all' %}aria-current="page"{% endif %}>全部<span data-message-count="total">（{{ counts.total|default:0 }}）</span></a>
+      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>待办<span data-message-count="pending">（{{ counts.pending|default:0 }}）</span></a>
+      <a class="btn btn-ghost" href="?tab=unhandled" {% if tab == 'unhandled' %}aria-current="page"{% endif %}>未处理<span data-message-count="unhandled">（{{ counts.unhandled|default:0 }}）</span></a>
+      <a class="btn btn-ghost" href="?tab=sign" {% if tab == 'sign' %}aria-current="page"{% endif %}>未签核<span class="internal-red internal-count" data-message-count="sign">（{{ counts.sign|default:0 }}）</span></a>
+      {% endwith %}
       <a class="btn btn-ghost" href="?tab=unread" {% if tab == 'unread' %}aria-current="page"{% endif %}>未读</a>
-      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>待处理</a>
       <a class="btn btn-ghost" href="?tab=handled" {% if tab == 'handled' %}aria-current="page"{% endif %}>已处理</a>
-      <a class="btn btn-ghost" href="?tab=all" {% if tab == 'all' %}aria-current="page"{% endif %}>全部</a>
     {% else %}
-      <a class="btn btn-ghost" href="?tab=inbox" {% if tab == 'inbox' %}aria-current="page"{% endif %}>收件箱</a>
+      <a class="btn btn-ghost" href="?tab=inbox" {% if tab == 'inbox' %}aria-current="page"{% endif %}>收件箱<span data-message-count="total">（{{ internal_counts.total }}）</span></a>
+      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>未处理<span data-message-count="unhandled">（{{ internal_counts.unhandled }}）</span></a>
+      <a class="btn btn-ghost" href="?tab=sign" {% if tab == 'sign' %}aria-current="page"{% endif %}>未签核<span class="internal-red internal-count" data-message-count="sign">（{{ internal_counts.sign }}）</span></a>
       <a class="btn btn-ghost" href="?tab=unread" {% if tab == 'unread' %}aria-current="page"{% endif %}>未读</a>
-      <a class="btn btn-ghost" href="?tab=pending" {% if tab == 'pending' %}aria-current="page"{% endif %}>待处理</a>
       <a class="btn btn-ghost" href="?tab=handled" {% if tab == 'handled' %}aria-current="page"{% endif %}>已处理</a>
-      <a class="btn btn-ghost" href="?tab=sign" {% if tab == 'sign' %}aria-current="page"{% endif %}>待签核{% if internal_counts.sign %} <span class="internal-count internal-red">{{ internal_counts.sign }}</span>{% endif %}</a>
       <a class="btn btn-ghost" href="?tab=sent" {% if tab == 'sent' %}aria-current="page"{% endif %}>已发送</a>
     {% endif %}
   </nav>

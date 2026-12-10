@@ -9,7 +9,7 @@ from accounts.departments import (
     normalize_department,
     workspace_departments_for_user,
 )
-from accounts.internal_messages import department_unread_counts, personal_message_counts
+from accounts.internal_messages import department_message_counts, personal_message_counts
 
 
 def department_navigation_context(request):
@@ -106,8 +106,8 @@ def department_navigation_context(request):
     else:
         department_groups = department_navigation(user, selected, url_name, allow_shared=True) if selected else []
 
-    department_counts = department_unread_counts(user)
-    boards = [{'code': code, 'label': DEPARTMENT_LABELS[code], 'unread': department_counts.get(code, 0),
+    department_counts = department_message_counts(user)
+    boards = [{'code': code, 'label': DEPARTMENT_LABELS[code], 'counts': department_counts.get(code),
                'url': reverse('department_messages', args=[code])} for code in message_codes]
     return {
         'internal_counts': personal_message_counts(user),

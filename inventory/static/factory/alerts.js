@@ -31,13 +31,15 @@
     try {
       const response = await fetch(bar.dataset.url, {cache: 'no-store', headers: {'X-Requested-With': 'XMLHttpRequest'}});
       if (!response.ok || response.redirected) return;
-      const {notices, popup: candidate, unread_counts: unread} = await response.json();
-      if (unread) {
-        document.querySelectorAll('[data-unread-personal]').forEach(node => {
-          node.textContent = `（${unread.personal}）`;
-        });
-        document.querySelectorAll('[data-unread-department]').forEach(node => {
-          node.textContent = `（${unread.departments[node.dataset.unreadDepartment] ?? 0}）`;
+      const {notices, popup: candidate, message_counts: counts} = await response.json();
+      if (counts) {
+        document.querySelectorAll('[data-message-count]').forEach(node => {
+          const scope = node.closest('[data-message-scope]');
+          if (!scope) return;
+          const values = scope.dataset.messageScope === 'department'
+            ? counts.departments[scope.dataset.messageDepartment]
+            : counts.personal;
+          node.textContent = `（${values?.[node.dataset.messageCount] ?? 0}）`;
         });
       }
       const fresh = notices.filter(n => !seen.has(n.id));

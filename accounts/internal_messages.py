@@ -7,6 +7,11 @@ from .departments import departments_for_user
 from .models import InternalDecision, InternalDelivery, InternalDepartmentRead, InternalMessage, InternalMessageKind
 
 
+UNHANDLED_MESSAGE = Q(message__decision='', handled=False)
+DEPARTMENT_SIGN = Q(message__decision=InternalDecision.PENDING)
+DEPARTMENT_PENDING = UNHANDLED_MESSAGE | DEPARTMENT_SIGN
+
+
 def personal_deliveries(user):
     rows = InternalDelivery.objects.filter(recipient=user)
     return rows if user.can_manage_users() else rows.exclude(message__source_kind='registration')
@@ -27,17 +32,30 @@ def department_read_status(user):
     return Exists(InternalDepartmentRead.objects.filter(user=user, delivery_id=OuterRef('pk')))
 
 
-def department_unread_counts(user):
-    return dict(department_deliveries(user).filter(~department_read_status(user)).order_by()
-                .values('department').annotate(count=Count('pk')).values_list('department', 'count'))
+def department_message_counts(user):
+    rows = department_deliveries(user).order_by().values('department').annotate(
+        total=Count('pk'),
+        unhandled=Count('pk', filter=UNHANDLED_MESSAGE),
+        sign=Count('pk', filter=DEPARTMENT_SIGN),
+        pending=Count('pk', filter=DEPARTMENT_PENDING),
+    )
+    return {row['department']: {key: row[key] for key in ('total', 'unhandled', 'sign', 'pending')} for row in rows}
+
+
+def personal_sign_filter(user):
+    return DEPARTMENT_SIGN & (
+        Q(message__signer=user, message__kind=InternalMessageKind.REQUEST) |
+        Q(message__kind=InternalMessageKind.WORKFLOW))
 
 
 def personal_message_counts(user):
+    signer_work = personal_sign_filter(user)
     return personal_deliveries(user).aggregate(
+        total=Count('pk'),
         unread=Count('pk', filter=Q(read_at__isnull=True)),
-        sign=Count('pk', filter=Q(message__decision=InternalDecision.PENDING) & (
-            Q(message__signer=user, message__kind=InternalMessageKind.REQUEST) |
-            Q(message__kind=InternalMessageKind.WORKFLOW))),
+        unhandled=Count('pk', filter=UNHANDLED_MESSAGE),
+        pending=Count('pk', filter=UNHANDLED_MESSAGE | signer_work),
+        sign=Count('pk', filter=signer_work),
     )
 
 

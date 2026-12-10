@@ -20,6 +20,11 @@ class InternalAlertTests(TestCase):
         data = self.client.get(feed).json()
         self.assertEqual([n['id'] for n in data['notices']], [important.pk, notice.pk, sign.pk])
         self.assertEqual(data['popup'], sign.pk)
+        self.assertEqual(data['pending_counts'], {'personal': 1, 'departments': {'production': 2}})
+        self.assertEqual(data['message_counts'], {
+            'personal': {'total': 1, 'unread': 1, 'unhandled': 0, 'sign': 1, 'pending': 1},
+            'departments': {'production': {'total': 2, 'unhandled': 2, 'sign': 0, 'pending': 2}},
+        })
         self.assertEqual(self.client.post(reverse('internal_alert_claim', args=[hidden.pk])).json(), {'message': None})
         url = reverse('internal_alert_claim', args=[sign.pk])
         self.assertEqual(self.client.post(url).json()['message']['id'], sign.pk)
@@ -34,6 +39,10 @@ class InternalAlertTests(TestCase):
             self.assertEqual(self.client.post(department_popup).json()['message']['id'], important.pk)
             self.assertFalse(important.deliveries.get().handled)
         self.client.force_login(outsider)
-        self.assertEqual(self.client.get(feed).json(), {'notices': [], 'popup': None})
+        self.assertEqual(self.client.get(feed).json(), {
+            'notices': [], 'popup': None, 'pending_counts': {'personal': 0, 'departments': {}},
+            'message_counts': {'personal': {'total': 0, 'unread': 0, 'unhandled': 0, 'sign': 0, 'pending': 0},
+                               'departments': {}},
+        })
         self.assertEqual(self.client.post(department_popup).json(), {'message': None})
         self.assertEqual(InternalAlertPopup.objects.count(), 3)

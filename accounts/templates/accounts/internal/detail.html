@@ -6,7 +6,7 @@
   <h2>{% include 'accounts/internal/kind_badge.html' %} {{ item.title }}{% if item.decision == 'pending' %} <span class="internal-count internal-red">待签核</span>{% endif %}</h2>
   <p>{{ item.sender_name }} · {{ item.created_at|date:'Y-m-d H:i' }}</p>
   {% if sent_targets %}<p>收件人：{{ sent_targets|join:'、' }}</p>{% endif %}
-  {% if department %}<p>{{ department_name }} · {% if delivery.handled %}已处理{% else %}待处理{% endif %}{% if delivery.handled_at %} · {{ delivery.handled_name }} · {{ delivery.handled_at|date:'Y-m-d H:i' }}{% endif %}</p>{% endif %}
+  {% if department %}<p>{{ department_name }} · {% if item.decision %}{{ item.get_decision_display }}{% elif delivery.handled %}已处理{% else %}待处理{% endif %}{% if delivery.handled_at %} · {{ delivery.handled_name }} · {{ delivery.handled_at|date:'Y-m-d H:i' }}{% endif %}</p>{% endif %}
   {% if item.signer_name %}<p>指定签核人：{{ item.signer_name }} · {{ item.get_decision_display }}{% if item.decided_at %} · {{ item.decided_at|date:'Y-m-d H:i' }}{% endif %}</p>{% endif %}
   {% if item.body %}<div class="internal-prose">{{ item.body }}</div>{% endif %}
   {% if item.attachments.all %}<section aria-labelledby="internal-attachment-title">

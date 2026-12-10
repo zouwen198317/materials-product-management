@@ -10,8 +10,7 @@
   <td data-label="发件人">{{ item.sender_name }}</td>
   <td data-label="时间">{{ item.created_at|date:'Y-m-d H:i' }}</td>
   <td data-label="状态">
-    {% if department %}{% if row.handled %}已处理{% else %}待处理{% endif %}
-    {% elif item.decision %}{{ item.get_decision_display }}
+    {% if item.decision %}{{ item.get_decision_display }}
     {% elif tab == 'sent' %}已发送
     {% elif row.handled %}已处理{% else %}待处理{% endif %}
   </td>

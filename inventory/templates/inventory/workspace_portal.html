@@ -42,7 +42,7 @@
   <section class="portal-more" aria-labelledby="portal-panels-heading">
     <h2 id="portal-panels-heading">部门信息面板</h2>
     <nav class="portal-panels" aria-labelledby="portal-panels-heading">
-      {% for board in internal_boards %}<a href="{{ board.url }}">{{ board.label }}信息面板<span class="internal-count" data-unread-department="{{ board.code }}">（{{ board.unread }}）</span></a>{% endfor %}
+      {% for board in internal_boards %}<a href="{{ board.url }}">{{ board.label }}信息面板{% include 'inventory/_message_badges.html' with counts=board.counts department_code=board.code only %}</a>{% endfor %}
     </nav>
   </section>
   {% endif %}

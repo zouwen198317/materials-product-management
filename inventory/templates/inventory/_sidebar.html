@@ -14,9 +14,9 @@
   {% if internal_counts %}
   <div class="nav-group internal-sidebar">
     <a href="{% url 'internal_inbox' %}"{% if request.resolver_match.url_name == 'internal_inbox' %} class="active"{% endif %}>
-      个人信息箱<span class="internal-count" data-unread-personal>（{{ internal_counts.unread }}）</span>{% if internal_counts.sign %} <span class="internal-count internal-red">{{ internal_counts.sign }} 待签核</span>{% endif %}
+      个人信息箱{% include 'inventory/_message_badges.html' with counts=internal_counts only %}
     </a>
-    {% if internal_active_board %}<a href="{{ internal_active_board.url }}">部门信息面板<span class="internal-count" data-unread-department="{{ internal_active_board.code|default:'' }}">（{{ internal_active_board.unread|default:0 }}）</span></a>{% endif %}
+    {% if internal_active_board %}<a href="{{ internal_active_board.url }}">部门信息面板{% include 'inventory/_message_badges.html' with counts=internal_active_board.counts department_code=internal_active_board.code only %}</a>{% endif %}
   </div>
   {% endif %}
 

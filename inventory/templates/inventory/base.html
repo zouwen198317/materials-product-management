@@ -332,6 +332,8 @@
   <style>
     .jbr-fx-toolbar[hidden]{display:none}.jbr-fx-toolbar{margin:0 0 12px;gap:8px}.jbr-fx-toolbar .jbr-help{margin:0}.jbr-fx-value{display:block;font-size:.9em;color:#526173;overflow-wrap:anywhere}
     .internal-count{display:inline-block;background:#e8eef4;color:#26435b;padding:1px 5px;border-radius:4px;font-size:12px;white-space:nowrap}
+    .message-badges{display:inline-flex;gap:3px;flex-wrap:wrap;vertical-align:middle;margin-inline-start:4px;max-width:100%}
+    .message-badges .internal-count{padding-inline:3px;font-size:11px}
     .internal-kind-request{background:#e2edfb;color:#234b85}.internal-kind-result{background:#e0f2e8;color:#23613f}.internal-kind-workflow{background:#f8eed8;color:#704d13}
     .internal-red{background:#ffdfdf!important;color:#991b1b!important;font-weight:700}.internal-sign-row td:first-child{box-shadow:inset 3px 0 #b91c1c}
     .internal-workspace{margin:8px 0 14px}.internal-content{overflow-wrap:anywhere}.internal-prose{margin:14px 0;white-space:pre-wrap}
@@ -368,7 +370,7 @@
       <div class="jbr-dialog-header"><h2 id="jbr-alert-title">重要事项</h2><button type="button" class="btn btn-ghost" autofocus>关闭</button></div>
       <p></p><a class="btn btn-primary">查看详情</a>
     </dialog>
-    <script src="{% static 'factory/alerts.js' %}?v=20261204-unread" defer></script>
+    <script src="{% static 'factory/alerts.js' %}?v=20261210-message-counts" defer></script>
   {% endif %}
   {% url 'global_search' as global_search_url %}
   {% if user.is_authenticated and global_search_url %}{% include 'inventory/global_search/toolbar.html' %}{% endif %}
