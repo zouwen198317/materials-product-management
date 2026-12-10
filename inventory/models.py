@@ -1934,6 +1934,7 @@ class EngineeringTestRequest(models.Model):
         PENDING = 'pending', '待受理'
         TESTING = 'testing', '测试中'
         COMPLETED = 'completed', '已出报告'
+        RETURNED = 'returned', '已退回'
         CANCELLED = 'cancelled', '已撤回'
 
     class Result(models.TextChoices):
@@ -1963,6 +1964,9 @@ class EngineeringTestRequest(models.Model):
     status = models.CharField('状态', max_length=12, choices=Status.choices, default=Status.PENDING)
     accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     accepted_at = models.DateTimeField('受理时间', null=True, blank=True)
+    returned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    returned_at = models.DateTimeField('退回时间', null=True, blank=True)
+    return_reason = models.CharField('退回原因', max_length=500, blank=True)
     result = models.CharField('测试结论', max_length=8, choices=Result.choices, blank=True)
     result_note = models.TextField('结论说明', max_length=5000, blank=True)
     report = models.FileField(upload_to=test_report_path, storage=ProductPlanStorage(), blank=True)

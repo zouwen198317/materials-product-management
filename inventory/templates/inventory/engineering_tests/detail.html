@@ -21,7 +21,18 @@
     <div><dt>期望完成日期</dt><dd>{{ doc.due_date|date:'Y-m-d'|default:'—' }}</dd></div>
     <div><dt>状态</dt><dd>{{ doc.get_status_display }}</dd></div>
     {% if doc.accepted_at %}<div><dt>受理人 / 时间</dt><dd>{{ doc.accepted_by.get_full_name|default:doc.accepted_by.username|default:'—' }} · {{ doc.accepted_at|date:'Y-m-d H:i' }}</dd></div>{% endif %}
+    {% if doc.returned_at %}
+    <div><dt>退回人 / 时间</dt><dd>{{ doc.returned_by|default:'—' }} · {{ doc.returned_at|date:'Y-m-d H:i' }}</dd></div>
+    <div class="jbr-wide"><dt>退回原因</dt><dd>{{ doc.return_reason|linebreaksbr }}</dd></div>
+    {% endif %}
   </dl>
+  {% if can_accept %}<details class="no-print" {% if return_form.is_bound %}open{% endif %}>
+    <summary>退回申请</summary>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {{ return_form.as_p }}
+      <button class="btn btn-ghost" type="submit" name="action" value="return">确认退回</button>
+    </form>
+  </details>{% endif %}
   <h3>测试项目、要求及判定标准</h3><p style="white-space:pre-wrap">{{ doc.requirements }}</p>
   {% if doc.report %}
   <hr><h3>{{ doc.report_label }}</h3>

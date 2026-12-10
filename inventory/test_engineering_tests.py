@@ -137,3 +137,31 @@ class EngineeringTests(TestCase):
         self.assertEqual(self.client.post(self.detail(doc), {'action': 'accept'}).status_code, 403)
         doc.refresh_from_db()
         self.assertEqual(doc.status, 'cancelled')
+
+    def test_engineering_can_return_pending_request_with_reason(self):
+        doc = self.create(self.production, 'production_test_requests', self.payload(self.material))
+        path = self.detail(doc)
+        data = {'action': 'return', 'reason': '请补充批次标签'}
+        self.assertNotContains(self.client.get(path), '确认退回')
+        self.assertEqual(self.client.post(path, data).status_code, 403)
+        self.client.force_login(self.engineering)
+        self.assertContains(self.client.get(path), '确认退回')
+        invalid = self.client.post(path, {'action': 'return', 'reason': '  '})
+        self.assertIn('reason', invalid.context['return_form'].errors)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, 'pending')
+        self.assertEqual(self.client.post(path, data).status_code, 302)
+        doc.refresh_from_db()
+        self.assertEqual((doc.status, doc.returned_by, doc.return_reason), ('returned', self.engineering, data['reason']))
+        self.assertIsNotNone(doc.returned_at)
+        self.assertEqual(self.client.post(path, {'action': 'accept'}).status_code, 403)
+        self.assertEqual(self.client.post(path, data).status_code, 403)
+        request = InternalMessage.objects.get(event_key=f'engineering-test:{doc.pk}:requested')
+        self.assertTrue(request.deliveries.get(department='engineering').handled)
+        result = InternalMessage.objects.get(event_key=f'engineering-test:{doc.pk}:returned')
+        self.assertCountEqual(result.deliveries.values_list('recipient_id', 'department'), [
+            (None, 'production'), (self.production.pk, ''),
+        ])
+        self.client.force_login(self.production)
+        self.assertContains(self.client.get(path), doc.return_reason)
+        self.assertContains(self.client.get(reverse('production_test_requests'), {'status': 'returned'}), doc.number)

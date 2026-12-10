@@ -14,7 +14,7 @@
     <div class="form-grid">{% for field in form.visible_fields %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}{{ field.help_text }}</div>{% endfor %}</div>
     <div class="form-actions">
       {% if not returning %}<button class="btn {% if receipt_void %}btn-danger{% else %}btn-primary{% endif %}" name="action" value="approve">{% if receipt_confirmation %}提交入库签核{% elif approve_receipt %}批准并入库{% elif receipt_void %}确认冲销{% elif named_approval %}批准并出库{% else %}提交{% endif %}</button>{% endif %}
-      {% if named_approval %}<button class="btn btn-ghost" name="action" value="return" formnovalidate>退回</button>{% endif %}
+      {% if can_return %}<button class="btn btn-ghost" name="action" value="return" formnovalidate>退回</button>{% endif %}
       <a class="btn btn-ghost" href="{% if sales_only %}{% url 'purchase_shipments' %}{% else %}{% url 'purchase_detail' order.pk %}{% endif %}">返回</a>
     </div>
   </form>

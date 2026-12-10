@@ -723,8 +723,7 @@ def purchase_ship_confirm(request, pk):
         form.fields['note'].required = returning
     else:
         form = ConfirmForm(data, initial={'event_date': _today(), 'source_reference': move.source_reference})
-        if move.approver_id:
-            form.fields['note'] = ReasonForm.base_fields['note']
+        form.fields['note'] = forms.CharField(label='退回原因（退回时必填）', max_length=200, required=False)
     if request.method == 'POST' and form.is_valid():
         try:
             with transaction.atomic():
@@ -738,7 +737,6 @@ def purchase_ship_confirm(request, pk):
                 from .internal_notices import purchase_received, shipment_changed, shipment_notice
                 move.approval_note = form.cleaned_data.get('note', '')
                 if returning:
-                    check(bool(move.approver_id))
                     void_move(move, request.user, move.approval_note)
                     shipment_notice(move, request.user, decision=InternalDecision.RETURNED)
                     messages.success(request, '已退回，库存未变动。')
@@ -759,7 +757,7 @@ def purchase_ship_confirm(request, pk):
             form.add_error(None, exc if not isinstance(exc, IntegrityError) else '记录冲突，请重新核对后提交。')
     title = '签核采购入库' if receive else '签核采购领料出库' if internal else '确认实际发货'
     return render_form(request, move.line.order, form, title, move=move, sales_only=not internal,
-                       named_approval=bool(move.approver_id), returning=returning, approve_receipt=receive)
+                       named_approval=bool(move.approver_id), can_return=True, returning=returning, approve_receipt=receive)
 
 
 class SignatureForm(forms.Form):

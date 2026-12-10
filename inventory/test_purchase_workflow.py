@@ -554,3 +554,34 @@ class PurchaseWorkflowTests(TestCase):
         self.assertRedirects(self.client.post(reverse('inbound_delete', args=[second_batch.inbound_id])),
                              reverse('inbound_detail', args=[second_batch.inbound_id]))
         self.assertEqual(m.StockLedger.objects.filter(item=self.item).latest('pk').balance_after, 5)
+
+    def test_legacy_direct_shipment_can_be_returned_without_posting(self):
+        from .internal_notices import shipment_notice
+        from .purchase_services import available
+
+        order = m.PurchaseOrder.objects.create(order_no='LEGACY-RETURN', supplier=self.supplier,
+            operator=self.buyer, status=m.PurchaseStatus.APPROVED)
+        line = order.lines.create(item=self.item, quantity=10, unit_price=10)
+        move = m.PurchaseMovement.objects.create(line=line, kind='direct', quantity=2, event_date=self.today,
+                                                customer=self.customer, actor=self.buyer)
+        shipment_notice(move, self.buyer)
+        url = reverse('purchase_ship_confirm', args=[move.pk])
+        self.assertEqual(self.client.post(url, {'action': 'return', 'note': '未获授权'}).status_code, 403)
+        self.client.force_login(self.sales)
+        self.assertContains(self.client.get(url), 'value="return"')
+        response = self.client.post(url, {'action': 'return', 'note': '  '})
+        self.assertIn('note', response.context['form'].errors)
+        move.refresh_from_db()
+        self.assertEqual(move.state, 'pending')
+        self.assertEqual(available(line), 8)
+        self.assertEqual(self.client.post(url, {'action': 'return', 'note': '客户未确认'}).status_code, 302)
+        move.refresh_from_db()
+        self.assertEqual((move.state, move.void_reason), ('void', '客户未确认'))
+        self.assertEqual(available(line), 10)
+        self.assertFalse(m.OutboundOrder.objects.exists())
+        self.assertFalse(m.StockLedger.objects.exists())
+        todo = InternalMessage.objects.get(event_key=f'purchase-shipment:{move.pk}')
+        self.assertEqual(todo.decision, 'returned')
+        result = InternalMessage.objects.get(event_key=f'purchase-shipment-result:{move.pk}')
+        self.assertEqual(result.body, '客户未确认')
+        self.assertTrue(result.deliveries.filter(recipient=self.buyer).exists())

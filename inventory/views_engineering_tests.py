@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from accounts.departments import workspace_departments_for_user
 from accounts.internal_messages import publish
-from accounts.models import InternalMessage, Role
+from accounts.models import InternalMessage, InternalMessageKind, Role
 
 from .models import EngineeringTestRequest as TestRequest, Item, ItemKind, Supplier
 from .table_services import audit
@@ -91,6 +91,10 @@ class ReportForm(forms.Form):
         if not 0 < upload.size <= 25 * 1024 * 1024:
             raise forms.ValidationError('请选择非空报告文件，单个文件最多 25 MB。')
         return upload
+
+
+class ReturnForm(forms.Form):
+    reason = forms.CharField(label='退回原因', max_length=500, widget=forms.Textarea(attrs={'rows': 3}))
 
 
 def _task_key(doc):
@@ -216,6 +220,7 @@ def request_detail(request, pk):
     visible = visible_test_requests(user)
     form = None
     saved_file = None
+    return_form = ReturnForm()
     if request.method == 'POST':
         try:
             with transaction.atomic():
@@ -232,19 +237,34 @@ def request_detail(request, pk):
                     _close_task(doc, user)
                     audit(user, '工程送检', '撤回申请', [doc.pk], number=doc.number)
                     return redirect('engineering_test_detail', pk=pk)
-                if action != 'report' or not _can_act(user, 'engineering') or doc.status != TestRequest.Status.TESTING:
+                if action == 'return' and _can_act(user, 'engineering') and doc.status == TestRequest.Status.PENDING:
+                    return_form = ReturnForm(request.POST, request.FILES)
+                    if return_form.is_valid():
+                        doc.status = TestRequest.Status.RETURNED
+                        doc.returned_by, doc.returned_at = user, timezone.now()
+                        doc.return_reason = return_form.cleaned_data['reason']
+                        doc.save(update_fields=['status', 'returned_by', 'returned_at', 'return_reason'])
+                        _close_task(doc, user)
+                        publish(key=f'engineering-test:{doc.pk}:returned', title=f'送检申请已退回 · {doc.number}',
+                                body=doc.return_reason, sender=user, users=(doc.applicant_id,), departments=(doc.department,),
+                                source=(SOURCE, doc.pk), kind=InternalMessageKind.RESULT)
+                        audit(user, '工程送检', '退回申请', [doc.pk], number=doc.number, reason=doc.return_reason)
+                        messages.success(request, '已退回，并通知申请人和申请部门。')
+                        return redirect('engineering_test_detail', pk=pk)
+                elif action == 'report' and _can_act(user, 'engineering') and doc.status == TestRequest.Status.TESTING:
+                    form = ReportForm(request.POST, request.FILES)
+                    if form.is_valid():
+                        saved_file = doc
+                        _report(doc, user, form)
+                        messages.success(request, '报告已归档，已通知申请部门和申请人。')
+                        return redirect('engineering_test_detail', pk=pk)
+                else:
                     raise PermissionDenied('当前状态或账号无权执行此操作。')
-                form = ReportForm(request.POST, request.FILES)
-                if form.is_valid():
-                    saved_file = doc
-                    _report(doc, user, form)
-                    messages.success(request, '报告已归档，已通知申请部门和申请人。')
-                    return redirect('engineering_test_detail', pk=pk)
         except Exception:
             if saved_file and saved_file.report and saved_file.report._committed:
                 saved_file.report.delete(save=False)
             raise
-    doc = get_object_or_404(visible.select_related('supplier', 'accepted_by', 'reported_by'), pk=pk)
+    doc = get_object_or_404(visible.select_related('supplier', 'accepted_by', 'returned_by', 'reported_by'), pk=pk)
     engineer = _can_act(user, 'engineering')
     selected = request.session.get('active_department')
     back = selected if selected in (doc.department, 'engineering') and _can_access(user, selected) else (
@@ -254,6 +274,7 @@ def request_detail(request, pk):
         'doc': doc, 'back_url': reverse(LISTS[back][0]), 'printing': printing,
         'can_accept': not printing and engineer and doc.status == TestRequest.Status.PENDING,
         'can_cancel': not printing and _can_cancel(user, doc),
+        'return_form': return_form,
         'form': (form if form is not None else ReportForm()) if not printing and engineer and doc.status == TestRequest.Status.TESTING else None,
     })
 
