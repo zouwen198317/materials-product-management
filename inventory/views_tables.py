@@ -36,7 +36,7 @@ from .table_registry import CATALOG, LIST_ROUTES, allowed, can_add, can_write
 from .table_services import (audit, delete_record, lock_financial_parent,
     plan_parent_permission, sync_balances, validate_financial)
 from .pricing import item_purchase_price_map, inventory_value
-from .stock_scopes import stock_scope, stock_scopes
+from .stock_scopes import stock_scope
 from projects.models import Project, ProjectInvoice, ProjectReceipt
 from finance.models import FinanceAccount, FinanceEntry
 
@@ -444,14 +444,9 @@ def table_page(request,key):
         ctx['issue_purchase_list_url'] = reverse('issue_purchase_list')
     if key == 'stock':
         stock_url = reverse('stock_report')
-        ctx['stock_scopes'] = [
-            {'title': label, 'url': stock_url + ('?' + urlencode({'kind': kind}) if kind else ''),
-             'active': kind == stock_kind} for kind, label in stock_scopes().items()
-        ]
-        ctx['stock_reset_url'] = next(scope['url'] for scope in ctx['stock_scopes'] if scope['active'])
+        ctx['stock_reset_url'] = stock_url + ('?' + urlencode({'kind': stock_kind}) if stock_kind else '')
         ctx['stock_kind'] = stock_kind
         ctx['finished_stock_scope'] = stock_kind == m.ItemKind.FINISHED
-        ctx['has_finished_batches'] = getattr(settings, 'DEPLOY_SITE_ID', '') == 'factory'
         ctx['table_help'] = ('按成品编码汇总现存量（包括未分批库存）；不含原料。' if ctx['finished_stock_scope'] else
                              '待入库采购和供应商直发不计库存。')
         ctx['table_help'] += ' 冲销/更正/盘点栏与有效单据合计不重复。'

@@ -107,50 +107,56 @@ class StockSeparationTests(TestCase):
     def test_stock_units_split_in_page_groups_print_and_excel(self):
         self.client.force_login(self.admin)
         url = reverse('table_data', args=['stock'])
-        query = {'q': 'SEP-', 'group': 'category'}
-        result = self.client.get(url, query).json()
-        expected = {'原料 · 现存量（千克）': 10, '原料 · 现存量（个）': 2, '成品 · 现存量（个）': 4}
 
         def quantities(totals):
             return {row['label']: Decimal(row['value']) for row in totals.values() if '现存量' in row['label']}
 
-        self.assertNotIn('stock', result['totals'])
-        self.assertEqual(quantities(result['totals']), expected)
-        self.assertEqual(quantities(result['page_totals']), expected)
-        self.assertEqual({label: val for group in result['groups'] for label, val in quantities(group['totals']).items()}, expected)
-        printing = self.client.get(url, query | {'format': 'print'})
-        export = self.client.get(url, query | {'format': 'xlsx'})
-        with BytesIO(export.content) as data:
-            rows = list(load_workbook(data, read_only=True).active.values)
-        for label, qty in expected.items():
-            self.assertContains(printing, label)
-            self.assertTrue(any(row[:2] == (label, qty) for row in rows))
-        filtered = self.client.get(url, {'q': 'SEP-', 'kind': 'finished'}).json()
-        self.assertEqual([row['id'] for row in filtered['rows']], [self.product.pk])
-        self.assertNotIn('inbound_url', filtered['rows'][0])
-        self.assertEqual(quantities(filtered['totals']), {'成品 · 现存量（个）': 4})
-        stock_page = self.client.get(reverse('stock_report'), {'kind': 'finished'})
-        self.assertContains(stock_page, '成品批次仓')
-        self.assertNotContains(stock_page, '＋其他原料入库')
+        for kind, expected in (
+            ('purchased', {'原料 · 现存量（千克）': 10, '原料 · 现存量（个）': 2}),
+            ('finished', {'成品 · 现存量（个）': 4}),
+        ):
+            with self.subTest(kind=kind):
+                query = {'kind': kind, 'q': 'SEP-', 'group': 'category'}
+                result = self.client.get(url, query).json()
+                self.assertNotIn('stock', result['totals'])
+                self.assertEqual(quantities(result['totals']), expected)
+                self.assertEqual(quantities(result['page_totals']), expected)
+                self.assertEqual({label: val for group in result['groups']
+                                  for label, val in quantities(group['totals']).items()}, expected)
+                printing = self.client.get(url, query | {'format': 'print'})
+                export = self.client.get(url, query | {'format': 'xlsx'})
+                with BytesIO(export.content) as data:
+                    rows = list(load_workbook(data, read_only=True).active.values)
+                for label, qty in expected.items():
+                    self.assertContains(printing, label)
+                    self.assertTrue(any(row[:2] == (label, qty) for row in rows))
+                if kind == 'finished':
+                    self.assertNotIn('inbound_url', result['rows'][0])
 
     def test_stock_scope_names_match_lists_print_and_downloads(self):
         self.client.force_login(self.admin)
         page_url = reverse('stock_report')
         data_url = reverse('table_data', args=['stock'])
         for kind, title, expected in (
-            ('', '库存总览（原料与成品）', {self.raw.code, self.raw_each.code, self.product.code}),
+            ('', '原料库存', {self.raw.code, self.raw_each.code}),
             ('purchased', '原料库存', {self.raw.code, self.raw_each.code}),
-            ('finished', '成品库存', {self.product.code}),
+            ('finished', '产品库存', {self.product.code}),
         ):
             with self.subTest(kind=kind):
                 params = {'q': 'SEP-'} | ({'kind': kind} if kind else {})
-                scoped_url = page_url + (f'?kind={kind}' if kind else '')
+                scope = kind or 'purchased'
+                scoped_url = f'{page_url}?kind={scope}'
                 page = self.client.get(page_url, params)
                 self.assertContains(page, f'<h2>{title}</h2>')
                 self.assertContains(page, f'<title>{title} - ')
-                self.assertContains(page, f'href="{scoped_url}" aria-current="page">{title}</a>')
+                content = page.content.decode().split('<section id="jbr-table"', 1)[1].split('</section>', 1)[0]
+                self.assertNotIn('aria-label="库存范围"', content)
+                self.assertNotIn(reverse('finished_batch_list'), content)
+                other_scope = 'purchased' if scope == 'finished' else 'finished'
+                self.assertNotIn(f'{page_url}?kind={other_scope}', content)
+                self.assertNotIn(f'href="{reverse("table_page", args=["ledger"])}"', content)
                 self.assertContains(page, f'href="{scoped_url}">清除筛选</a>')
-                self.assertContains(page, f'<input type="hidden" name="kind" value="{kind}">', html=True)
+                self.assertContains(page, f'<input type="hidden" name="kind" value="{scope}">', html=True)
                 self.assertEqual({row['values']['code'] for row in page.context['initial_rows']}, expected)
                 if kind == 'finished':
                     self.assertNotContains(page, '＋其他原料入库')

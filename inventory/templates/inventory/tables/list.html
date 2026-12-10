@@ -4,13 +4,9 @@
 {% block content %}
 <section id="jbr-table" class="card jbr-table-page" data-key="{{ table_key }}" data-api="{{ table_api }}" data-form="{{ table_form }}" data-create="{{ table_create_url }}" data-admin-bulk-delete="{% if can_delete %}true{% else %}false{% endif %}">
   <h2>{{ table_title }}</h2>
-  {% if stock_scopes %}<nav class="jbr-toolbar" aria-label="库存范围">
-    {% for scope in stock_scopes %}<a class="btn {% if scope.active %}btn-primary{% else %}btn-ghost{% endif %}" href="{{ scope.url }}"{% if scope.active %} aria-current="page"{% endif %}>{{ scope.title }}</a>{% endfor %}
-    {% if has_finished_batches %}<a class="btn btn-ghost" href="{% url 'finished_batch_list' %}">成品批次仓</a>{% endif %}
-  </nav>{% endif %}
   {% if table_help %}<p class="jbr-help">{{ table_help }}</p>{% endif %}
   <form id="jbr-filters" class="filterbar" method="get">
-    {% if stock_scopes %}<input type="hidden" name="kind" value="{{ stock_kind }}">{% endif %}
+    {% if table_key == 'stock' %}<input type="hidden" name="kind" value="{{ stock_kind }}">{% endif %}
     <div class="field jbr-filter-keyword"><label for="jbr-q">关键词</label><input id="jbr-q" name="q" placeholder="{% if table_key == 'audit' %}操作人、事项、单号…{% else %}单号、名称、型号、备注…{% endif %}" type="search"></div>
     <button class="btn btn-ghost jbr-filter-toggle" type="button" aria-controls="jbr-advanced-fields" aria-expanded="false">更多筛选</button>
     <div class="jbr-advanced-fields" id="jbr-advanced-fields">
@@ -24,7 +20,7 @@
   <div class="jbr-toolbar jbr-table-tools">
     {% if issue_purchase_list_url %}<a class="btn btn-ghost" href="{{ issue_purchase_list_url }}">缺料采购需求</a>{% endif %}
     {% if table_key == 'items' %}<a class="btn btn-ghost" href="{% url 'category_list' %}">原料分类</a><a class="btn btn-ghost" href="{% url 'stock_report' %}?kind=purchased">原料库存</a>{% endif %}
-    {% if table_key == 'stock' %}<a class="btn btn-ghost" href="{% url 'table_page' 'ledger' %}">库存流水</a>{% if finished_stock_scope %}<a class="btn btn-ghost" href="{% url 'product_list' %}">产品列表</a>{% else %}<a class="btn btn-ghost" href="{% url 'dashboard' %}">原料档案</a><a class="btn btn-ghost" href="{% url 'inbound_list' %}">查看入库记录</a>{% endif %}{% endif %}
+    {% if table_key == 'stock' %}{% if finished_stock_scope %}<a class="btn btn-ghost" href="{% url 'product_list' %}">产品列表</a>{% else %}<a class="btn btn-ghost" href="{% url 'dashboard' %}">原料档案</a><a class="btn btn-ghost" href="{% url 'inbound_list' %}">查看入库记录</a>{% endif %}{% endif %}
     {% if table_key == 'stock' and not finished_stock_scope or table_key == 'inbound' %}{% if user.can_view_purchase_price or user.is_finance_role %}<a class="btn btn-primary" href="{% url 'purchase_list' %}">采购单列表</a>{% endif %}{% endif %}
     {% if can_add %}<button id="jbr-new" type="button" class="btn btn-primary">{% if table_key == 'items' %}＋新增原料{% elif table_key == 'categories' %}＋新增原料分类{% elif table_key == 'product-categories' %}＋新增产品分类{% elif table_key == 'products' %}＋新建产品{% elif table_key == 'quotations' %}＋新建报价单{% elif table_key == 'issues' %}＋新增领料{% elif table_key == 'deliveries' %}＋新建发货单{% elif table_key == 'suppliers' %}＋新增供应商{% elif table_key == 'inbound' %}＋新增入库{% else %}＋新增{% endif %}</button>{% endif %}
     {% if table_key == 'items' and request.user.can_manage_items %}<a class="btn btn-ghost" href="{% url 'import_items' %}">导入原料</a>{% endif %}
